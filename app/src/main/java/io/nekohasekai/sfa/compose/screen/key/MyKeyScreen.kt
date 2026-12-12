@@ -309,6 +309,26 @@ fun MyKeyScreen(navController: NavController) {
                 Spacer(Modifier.height(10.dp))
 
                 OutlinedButton(
+                    onClick = {
+                        val device = io.nekohasekai.sfa.ash.AshDevice.id(context)
+                        runCatching {
+                            context.startActivity(
+                                Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse("$SUPPORT_BOT_URL?start=cab_$device"),
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
+                    border = BorderStroke(1.dp, palette.outline),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Text("💬 Открыть кабинет в Telegram")
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                OutlinedButton(
                     onClick = { showKeyDialog = true },
                     enabled = !busy,
                     border = BorderStroke(1.dp, palette.outline),
