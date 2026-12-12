@@ -63,7 +63,7 @@ fun MyKeyScreen(navController: NavController) {
     val scope = rememberCoroutineScope()
 
     var key by remember { mutableStateOf<String?>(null) }
-    var expiresAt by remember { mutableLongStateOf(AshKeyStore.expiresAt()) }
+    var expiresAt by remember { mutableLongStateOf(AshKeyStore.activeExpiresAt()) }
     var daysLeft by remember { mutableIntStateOf(-1) }
     var status by remember { mutableStateOf(AshKeyStore.status()) }
     var trialExpiresAt by remember { mutableLongStateOf(AshKeyStore.trialExpiresAt()) }
@@ -103,7 +103,7 @@ fun MyKeyScreen(navController: NavController) {
         scope.launch {
             val ok = AshSubscription.refresh(context)
             key = AshKeyStore.loadKey()
-            expiresAt = AshKeyStore.expiresAt()
+            expiresAt = AshKeyStore.activeExpiresAt()
             status = AshKeyStore.status()
             trialExpiresAt = AshKeyStore.trialExpiresAt()
             trialDaysLeft = daysUntil(trialExpiresAt)
@@ -119,7 +119,7 @@ fun MyKeyScreen(navController: NavController) {
 
     LaunchedEffect(Unit) {
         key = AshKeyStore.loadKey()
-        expiresAt = AshKeyStore.expiresAt()
+        expiresAt = AshKeyStore.activeExpiresAt()
         status = AshKeyStore.status()
         trialExpiresAt = AshKeyStore.trialExpiresAt()
         trialDaysLeft = daysUntil(trialExpiresAt)
@@ -400,7 +400,7 @@ fun MyKeyScreen(navController: NavController) {
                         message = "Ключ активирован"
                         scope.launch {
                             key = AshKeyStore.loadKey()
-                            expiresAt = AshKeyStore.expiresAt()
+                            expiresAt = AshKeyStore.activeExpiresAt()
                             status = AshKeyStore.status()
                             trialExpiresAt = AshKeyStore.trialExpiresAt()
                             trialDaysLeft = daysUntil(trialExpiresAt)
