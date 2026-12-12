@@ -49,6 +49,7 @@ import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -166,6 +167,7 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val palette = LocalAshPalette.current
 
     val view = LocalView.current
     DisposableEffect(view) {
@@ -195,7 +197,6 @@ fun HomeScreen(
     var downloadedFile by remember { mutableStateOf<File?>(null) }
     var pendingInstall by remember { mutableStateOf<File?>(null) }
     var showProblemReport by remember { mutableStateOf(false) }
-    var showSupportMenu by remember { mutableStateOf(false) }
     var showExpiredDialog by remember { mutableStateOf(false) }
     var subscription by remember { mutableStateOf<AshSubscriptionReminder.State?>(null) }
 
@@ -552,8 +553,6 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(Modifier.height(16.dp))
-
                 if (downloadingUpdate) {
                     LinearProgressIndicator(
                         progress = { downloadProgress ?: 0f },
@@ -574,16 +573,24 @@ fun HomeScreen(
                     Spacer(Modifier.height(12.dp))
                 }
 
-                Spacer(Modifier.height(8.dp))
+                SupportTicker(onClick = null)
+
+                Spacer(Modifier.height(10.dp))
+
+                Button(
+                    onClick = { showProblemReport = true },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accentContainer,
+                        contentColor = palette.onAccentContainer,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                ) {
+                    Text("🛠 Сообщить о проблеме", fontSize = 15.sp)
+                }
             }
         }
-
-        SupportTicker(
-            onClick = { showSupportMenu = true },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = scaffoldPadding.calculateBottomPadding() + 6.dp),
-        )
     }
 
     if (showProblemReport) {
@@ -591,34 +598,6 @@ fun HomeScreen(
             status = serviceStatus,
             profileName = uiState.selectedProfileName,
             onDismiss = { showProblemReport = false },
-        )
-    }
-
-    if (showSupportMenu) {
-        AlertDialog(
-            onDismissRequest = { showSupportMenu = false },
-            title = { Text("Поддержка LinkPath") },
-            text = { Text("Куда обратиться?") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showSupportMenu = false
-                        openRelease(TELEGRAM_SUPPORT_URL)
-                    },
-                ) {
-                    Text("Написать в Telegram")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showSupportMenu = false
-                        showProblemReport = true
-                    },
-                ) {
-                    Text("Сообщить о проблеме")
-                }
-            },
         )
     }
 
@@ -673,7 +652,7 @@ private fun statusLabel(status: Status): String = when (status) {
  */
 @Composable
 private fun SupportTicker(
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val text = "Если у вас появились проблемы — сообщите о них. " +
@@ -701,7 +680,13 @@ private fun SupportTicker(
                 )
             }
             .clipToBounds()
-            .clickable(onClick = onClick)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            )
             .padding(vertical = 10.dp),
     ) {
         val containerWidthPx = with(density) { maxWidth.toPx() }
