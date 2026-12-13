@@ -80,6 +80,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -188,7 +191,13 @@ fun HomeScreen(
     val configuration = LocalConfiguration.current
     val screenWidth = configuration.screenWidthDp.dp
     val screenHeight = configuration.screenHeightDp.dp
-    val emblemSize = minOf(screenWidth * 0.82f, 340.dp, screenHeight * 0.40f).coerceAtLeast(200.dp)
+    val isTv = BuildConfig.IS_TV
+    val emblemSize =
+        if (isTv) {
+            minOf(screenWidth * 0.34f, 380.dp, screenHeight * 0.55f).coerceAtLeast(220.dp)
+        } else {
+            minOf(screenWidth * 0.82f, 340.dp, screenHeight * 0.40f).coerceAtLeast(200.dp)
+        }
 
     val update = AshUpdateState.available
     var checkingUpdate by remember { mutableStateOf(false) }
@@ -388,7 +397,7 @@ fun HomeScreen(
                 .padding(scaffoldPadding)
                 .heightIn(min = (maxHeight - verticalInsets).coerceAtLeast(0.dp))
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp),
+                .padding(horizontal = if (isTv) 72.dp else 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -450,6 +459,7 @@ fun HomeScreen(
                     size = emblemSize,
                     status = serviceStatus,
                     onClick = toggleService,
+                    requestFocus = isTv,
                 )
 
                 Spacer(Modifier.height(14.dp))
@@ -860,7 +870,15 @@ private fun Emblem(
     size: Dp,
     status: Status,
     onClick: () -> Unit,
+    requestFocus: Boolean = false,
 ) {
+    var focused by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(requestFocus) {
+        if (requestFocus) {
+            runCatching { focusRequester.requestFocus() }
+        }
+    }
     val glow by animateColorAsState(
         targetValue = statusColor(status),
         animationSpec = tween(550),
@@ -879,6 +897,8 @@ private fun Emblem(
         modifier =
         Modifier
             .size(size)
+            .focusRequester(focusRequester)
+            .onFocusChanged { focused = it.isFocused }
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1059,6 +1079,16 @@ private fun Emblem(
 
         // Power icon
         drawPowerIcon(center, base * 0.16f, glow)
+
+        // Focus ring для Android TV / D-pad
+        if (focused) {
+            drawCircle(
+                color = Gold.copy(alpha = 0.95f),
+                radius = base * 0.98f,
+                center = center,
+                style = Stroke(width = 3.dp.toPx()),
+            )
+        }
     }
 }
 

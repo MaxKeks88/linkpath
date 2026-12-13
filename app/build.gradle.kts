@@ -80,6 +80,8 @@ android {
         base.archivesName.set("LinkPath-${versionName}")
         buildConfigField("String", "SUB_BASE", "\"https://linkpath.ru\"")
         buildConfigField("String", "GITHUB_TOKEN", "\"${getProps("GITHUB_TOKEN")}\"")
+        buildConfigField("boolean", "IS_TV", "false")
+        buildConfigField("String", "UPDATE_MANIFEST", "\"/update.json\"")
     }
 
     signingConfigs {
@@ -116,6 +118,14 @@ android {
         create("otherLegacy") {
             minSdk = 21
         }
+        // Android TV: тот же код и стиль, отдельный манифест (leanback),
+        // баннер и ландшафтная раскладка.
+        create("tv") {
+            minSdk = 24
+            buildConfigField("boolean", "IS_TV", "true")
+            buildConfigField("String", "UPDATE_MANIFEST", "\"/update-tv.json\"")
+            applicationIdSuffix = ".tv"
+        }
     }
 
     sourceSets {
@@ -130,6 +140,12 @@ android {
         getByName("otherLegacy") {
             java.directories.addAll(listOf("src/minApi21/java", "src/github/java"))
             aidl.directories.add("src/minApi24/aidl")
+        }
+        getByName("tv") {
+            java.directories.addAll(listOf("src/minApi24/java", "src/github/java"))
+            aidl.directories.add("src/minApi24/aidl")
+            manifest.srcFile("src/tv/AndroidManifest.xml")
+            res.directories.add("src/tv/res")
         }
     }
 
@@ -254,6 +270,9 @@ dependencies {
     "otherImplementation"("androidx.core:core-ktx:$coreVersion24")
     "otherImplementation"("com.google.android.material:material:$materialVersion24")
     "kspOther"("androidx.room:room-compiler:$roomVersion24")
+
+    // Android TV (flavor tv): те же зависимости, что и other
+    "kspTv"("androidx.room:room-compiler:$roomVersion24")
 
     // API 21 dependencies (otherLegacy)
     "otherLegacyImplementation"("androidx.lifecycle:lifecycle-livedata-ktx:$lifecycleVersion21")
@@ -413,3 +432,11 @@ spotless {
         googleJavaFormat()
     }
 }
+
+// Android TV использует тот же набор зависимостей, что и вариант other.
+configurations.getByName("tvImplementation")
+    .extendsFrom(configurations.getByName("otherImplementation"))
+configurations.getByName("tvCompileOnly")
+    .extendsFrom(configurations.getByName("otherCompileOnly"))
+configurations.getByName("tvRuntimeOnly")
+    .extendsFrom(configurations.getByName("otherRuntimeOnly"))

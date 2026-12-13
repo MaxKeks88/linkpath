@@ -36,7 +36,7 @@ data class AshUpdate(
 object AshUpdateChecker {
     private const val REPOSITORY = "MaxKeks88/linkpath"
     private const val LATEST_RELEASE_URL = "https://api.github.com/repos/$REPOSITORY/releases/latest"
-    private val SERVER_UPDATE_URL = "${BuildConfig.SUB_BASE}/update.json"
+    private val SERVER_UPDATE_URL = "${BuildConfig.SUB_BASE}${BuildConfig.UPDATE_MANIFEST}"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -44,10 +44,15 @@ object AshUpdateChecker {
         withTimeoutOrNull(15_000) {
             val outcomes =
                 coroutineScope {
-                    listOf(
-                        async { runCatching { fetchFromServer() } },
-                        async { runCatching { fetchFromGitHub() } },
-                    ).awaitAll()
+                    if (BuildConfig.IS_TV) {
+                        // У телевизора свой манифест обновлений и свой APK.
+                        listOf(async { runCatching { fetchFromServer() } }).awaitAll()
+                    } else {
+                        listOf(
+                            async { runCatching { fetchFromServer() } },
+                            async { runCatching { fetchFromGitHub() } },
+                        ).awaitAll()
+                    }
                 }
             val updates = outcomes.mapNotNull { it.getOrNull() }
             when {
@@ -87,7 +92,11 @@ object AshUpdateChecker {
             listOfNotNull(
                 info.apkUrl.takeIf { it.isNotBlank() },
                 // Если зеркало не ответит, пробуем тот же файл в GitHub Releases.
-                "https://github.com/$REPOSITORY/releases/download/v$version/LinkPath-$version-universal.apk",
+                if (BuildConfig.IS_TV) {
+                    null
+                } else {
+                    "https://github.com/$REPOSITORY/releases/download/v$version/LinkPath-$version-universal.apk"
+                },
             ),
             assetName = "server",
             sha256 = info.sha256?.takeIf { it.isNotBlank() },
