@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
@@ -88,10 +90,12 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
             .background(
                 Brush.verticalGradient(listOf(palette.bgTop, palette.bgMid, palette.bgBottom)),
             ),
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .widthIn(max = if (BuildConfig.IS_TV) 760.dp else 1200.dp)
                 .padding(top = insets.calculateTopPadding())
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -183,10 +187,12 @@ fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
             .background(
                 Brush.verticalGradient(listOf(palette.bgTop, palette.bgMid, palette.bgBottom)),
             ),
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .widthIn(max = if (BuildConfig.IS_TV) 760.dp else 1200.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(top = insets.calculateTopPadding() + 24.dp)
                 .padding(horizontal = 24.dp, vertical = 20.dp),
