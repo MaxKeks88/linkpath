@@ -55,6 +55,33 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 
 private const val SUPPORT_BOT_URL = "https://t.me/LinkPath_Support_bot"
+private const val SUPPORT_BOT_USERNAME = "LinkPath_Support_bot"
+
+/**
+ * Открыть бота сразу с payload (/start <payload>).
+ *
+ * `tg://resolve` заставляет открыть именно Telegram (а не браузер) и
+ * гарантированно передаёт параметр — с `https://t.me/...` на телефоне
+ * параметр иногда терялся. Если Telegram не установлен — открываем веб-ссылку.
+ */
+private fun openSupportBot(context: android.content.Context, payload: String) {
+    val deepLink = Uri.parse("tg://resolve?domain=$SUPPORT_BOT_USERNAME&start=$payload")
+    val webLink = Uri.parse("$SUPPORT_BOT_URL?start=$payload")
+    val started = runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, deepLink)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.isSuccess
+    if (!started) {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, webLink)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+}
 
 @Composable
 fun MyKeyScreen(navController: NavController) {
@@ -244,12 +271,8 @@ fun MyKeyScreen(navController: NavController) {
                     Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(bonusUrl))
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }
+                            val device = io.nekohasekai.sfa.ash.AshDevice.id(context)
+                            openSupportBot(context, "bonus_$device")
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.accentContainer,
@@ -311,14 +334,7 @@ fun MyKeyScreen(navController: NavController) {
                 OutlinedButton(
                     onClick = {
                         val device = io.nekohasekai.sfa.ash.AshDevice.id(context)
-                        runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    Uri.parse("$SUPPORT_BOT_URL?start=cab_$device"),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
+                        openSupportBot(context, "cab_$device")
                     },
                     border = BorderStroke(1.dp, palette.outline),
                     modifier = Modifier.fillMaxWidth().height(48.dp),

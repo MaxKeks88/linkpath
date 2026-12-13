@@ -16,14 +16,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,7 +35,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.nekohasekai.sfa.ash.AshActivation
 import io.nekohasekai.sfa.ash.AshKey
+import io.nekohasekai.sfa.ash.AshKeyApi
+import io.nekohasekai.sfa.ash.AshKeyStore
 import io.nekohasekai.sfa.compose.component.qr.QRScanSheet
 import io.nekohasekai.sfa.compose.screen.qrscan.QRScanResult
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
@@ -65,6 +69,9 @@ private const val ACTIVATION_TIMEOUT_MS = 45_000L
 
 /**
  * Первый запуск без ключа: вместо кнопки подключения показываем ввод ключа.
+ *
+ * @param showTrial на экранах первого запуска показываем кнопку
+ * «Попробовать бесплатно» (в кабинете «Ввести другой ключ» она не нужна).
  */
 @Composable
 fun KeyOnboardingScreen(
@@ -72,6 +79,9 @@ fun KeyOnboardingScreen(
     modifier: Modifier = Modifier,
     /** Вызывается, если подставили ссылку-подписку: профили есть, дни не добавлены. */
     onLinked: (() -> Unit)? = null,
+    showTrial: Boolean = false,
+    /** Если подписка уже активна: кнопка «Продолжить» (онбординг). */
+    onContinue: (() -> Unit)? = null,
 ) {
     val palette = LocalAshPalette.current
     val context = LocalContext.current
@@ -86,6 +96,55 @@ fun KeyOnboardingScreen(
     var pendingKey by remember { mutableStateOf<String?>(null) }
     var pendingLink by remember { mutableStateOf<String?>(null) }
     var showScanner by remember { mutableStateOf(false) }
+    var trialDays by remember { mutableIntStateOf(0) }
+    var keyText by remember { mutableStateOf<String?>(null) }
+    var keyExpiresAt by remember { mutableLongStateOf(0L) }
+    var keyStatus by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        keyText = AshKeyStore.loadKey()
+        keyExpiresAt = AshKeyStore.activeExpiresAt()
+        keyStatus = AshKeyStore.status()
+    }
+
+    val subscriptionActive = keyExpiresAt > System.currentTimeMillis() / 1000
+
+    LaunchedEffect(showTrial) {
+        if (!showTrial) return@LaunchedEffect
+        val config = runCatching { AshKeyApi.trialConfig() }.getOrNull()
+        if (config?.enabled == true) trialDays = config.days.coerceAtLeast(1)
+    }
+
+    fun startTrial() {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                val outcome = withTimeoutOrNull(ACTIVATION_TIMEOUT_MS) {
+                    AshActivation.startTrial(context)
+                } ?: AshActivation.Outcome.Failed(
+                    "Сервер не отвечает. Проверьте интернет и повторите.",
+                )
+                when (outcome) {
+                    is AshActivation.Outcome.Success -> onActivated()
+
+                    is AshActivation.Outcome.Failed ->
+                        error = if (outcome.code == "trial_used") {
+                            "Пробный период на этом устройстве уже использован. " +
+                                "Введите ключ доступа."
+                        } else {
+                            outcome.message
+                        }
+                }
+            } catch (e: Throwable) {
+                android.util.Log.e("AshKeyUi", "trial failed", e)
+                error = "Не удалось начать пробный период. Проверьте интернет и повторите."
+            } finally {
+                busy = false
+            }
+        }
+    }
 
     fun startActivation(action: suspend () -> AshActivation.Outcome) {
         if (busy) return
@@ -187,14 +246,13 @@ fun KeyOnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = insets.calculateTopPadding() + 28.dp)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(top = insets.calculateTopPadding() + 8.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
-                    .size(132.dp)
+                    .size(88.dp)
                     .background(palette.accentContainer.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -202,32 +260,80 @@ fun KeyOnboardingScreen(
                     imageVector = Icons.Outlined.VpnKey,
                     contentDescription = null,
                     tint = palette.accent,
-                    modifier = Modifier.size(62.dp),
+                    modifier = Modifier.size(42.dp),
                 )
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(12.dp))
 
             Text(
                 text = "Ключ доступа",
                 color = palette.textPrimary,
-                fontSize = 28.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 2.sp,
+                letterSpacing = 1.5.sp,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
 
             Text(
                 text = "Вставьте ключ доступа, который выдал бот LinkPath " +
                     "(ASH-XXXX-XXXX-XXXX), или ссылку-подписку.",
                 color = palette.textMuted,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(14.dp))
+
+            if (keyExpiresAt > 0L && pendingKey == null && pendingLink == null) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.surface,
+                    border = BorderStroke(1.dp, palette.outline.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            text = "У вас уже есть ключ?",
+                            color = palette.textMuted,
+                            fontSize = 11.sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = keyText?.let(::maskKeyForCard)
+                                ?: "Пробный период",
+                            color = palette.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Действует до " + formatCardDate(keyExpiresAt),
+                            color = palette.textMuted,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = if (subscriptionActive) {
+                                "Осталось дней: " + cardDaysLeft(keyExpiresAt)
+                            } else {
+                                "Срок закончился"
+                            },
+                            color = palette.textMuted,
+                            fontSize = 13.sp,
+                        )
+                        Text(
+                            text = "Статус: " + cardStatusLabel(
+                                if (subscriptionActive) "active" else "expired",
+                            ),
+                            color = if (subscriptionActive) palette.accent else palette.error,
+                            fontSize = 13.sp,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
 
             val foundKey = pendingKey
             val foundLink = pendingLink
@@ -291,18 +397,23 @@ fun KeyOnboardingScreen(
             }
 
             if (!manual) {
-                Button(
+                OutlinedButton(
                     onClick = { readClipboard() },
                     enabled = !busy && foundKey == null && foundLink == null,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.accent,
-                        contentColor = palette.onAccent,
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    border = BorderStroke(1.dp, palette.outline),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Icon(Icons.Outlined.ContentPaste, contentDescription = null)
+                    Icon(
+                        Icons.Outlined.ContentPaste,
+                        contentDescription = null,
+                        tint = palette.textPrimary,
+                    )
                     Spacer(Modifier.size(10.dp))
-                    Text("Вставить из буфера", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Вставить из буфера",
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -314,7 +425,7 @@ fun KeyOnboardingScreen(
                     },
                     enabled = !busy,
                     border = BorderStroke(1.dp, palette.outline),
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
                     Icon(
                         Icons.Filled.QrCodeScanner,
@@ -331,14 +442,67 @@ fun KeyOnboardingScreen(
 
                 Spacer(Modifier.height(8.dp))
 
-                TextButton(
+                OutlinedButton(
                     onClick = {
                         manual = true
                         error = null
                     },
                     enabled = !busy,
+                    border = BorderStroke(1.dp, palette.outline),
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
                 ) {
-                    Text("Ввести вручную", color = palette.textMuted)
+                    Icon(
+                        Icons.Outlined.Keyboard,
+                        contentDescription = null,
+                        tint = palette.textPrimary,
+                    )
+                    Spacer(Modifier.size(10.dp))
+                    Text(
+                        "Ввести вручную",
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                if (subscriptionActive && onContinue != null) {
+                    Spacer(Modifier.height(12.dp))
+
+                    Button(
+                        onClick = onContinue,
+                        enabled = !busy,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accent,
+                            contentColor = palette.onAccent,
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                    ) {
+                        Text("Продолжить", fontWeight = FontWeight.Bold)
+                    }
+                } else if (showTrial && trialDays > 0 && foundKey == null && foundLink == null) {
+                    Spacer(Modifier.height(12.dp))
+
+                    Button(
+                        onClick = { startTrial() },
+                        enabled = !busy,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accent,
+                            contentColor = palette.onAccent,
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                    ) {
+                        if (busy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = palette.onAccent,
+                            )
+                        } else {
+                            Text(
+                                "Попробовать бесплатно $trialDays ${daysWord(trialDays)}",
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
             } else {
                 OutlinedTextField(
@@ -389,7 +553,7 @@ fun KeyOnboardingScreen(
                         },
                         enabled = !busy,
                         border = BorderStroke(1.dp, palette.outline),
-                        modifier = Modifier.weight(1f).height(52.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
                     ) {
                         Text("Назад", color = palette.textMuted)
                     }
@@ -415,7 +579,7 @@ fun KeyOnboardingScreen(
                             containerColor = palette.accent,
                             contentColor = palette.onAccent,
                         ),
-                        modifier = Modifier.weight(1.4f).height(52.dp),
+                        modifier = Modifier.weight(1.4f).height(48.dp),
                     ) {
                         if (busy) {
                             CircularProgressIndicator(
@@ -440,7 +604,7 @@ fun KeyOnboardingScreen(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(8.dp))
 
             TextButton(
                 onClick = {
@@ -455,7 +619,7 @@ fun KeyOnboardingScreen(
                 Text(
                     "Нет ключа? Напишите в поддержку в Telegram",
                     color = palette.gold,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -480,4 +644,34 @@ fun KeyOnboardingScreen(
             )
         }
     }
+}
+
+private fun daysWord(days: Int): String = when {
+    days % 10 == 1 && days % 100 != 11 -> "день"
+    days % 10 in 2..4 && days % 100 !in 12..14 -> "дня"
+    else -> "дней"
+}
+
+private fun maskKeyForCard(key: String): String {
+    val parts = key.split("-")
+    if (parts.size < 4) return "ASH-••••"
+    return "${parts[0]}-${parts[1]}-••••-••••"
+}
+
+private fun formatCardDate(timestampSeconds: Long): String =
+    java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
+        .format(java.util.Date(timestampSeconds * 1000))
+
+private fun cardDaysLeft(expiresAtSeconds: Long): Int {
+    val remaining = expiresAtSeconds * 1000 - System.currentTimeMillis()
+    if (remaining <= 0) return 0
+    return ((remaining + 86_399_999L) / 86_400_000L).toInt()
+}
+
+private fun cardStatusLabel(status: String): String = when (status.lowercase()) {
+    "active" -> "активен"
+    "expired" -> "истёк"
+    "disabled" -> "отключён"
+    "limited" -> "лимит исчерпан"
+    else -> status
 }

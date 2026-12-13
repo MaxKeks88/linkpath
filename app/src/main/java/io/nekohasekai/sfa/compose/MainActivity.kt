@@ -235,16 +235,9 @@ class MainActivity :
         }
         enableEdgeToEdge()
 
-        if (savedInstanceState == null &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
-            !hasPermission(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        ) {
-            if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.ACCESS_LOCAL_NETWORK)) {
-                showLocalNetworkPermissionDialog = true
-            } else {
-                localNetworkPermissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-            }
-        }
+        // Разрешение на локальную сеть (Android 17+) запрашивается в общем
+        // экране разрешений онбординга и в напоминании на главном — чтобы
+        // не появлялось неожиданное системное окно поверх главного экрана.
 
         lifecycleScope.launch {
             Settings.dataStore.initialize()
@@ -796,12 +789,18 @@ class MainActivity :
 
         // Первый запуск без ключа и без профилей: показываем экран ввода ключа.
         var needsKeySetup by remember { mutableStateOf(false) }
+        var showPermissionPrompt by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             val hasKey = AshKeyStore.loadKey() != null
             val hasProfiles = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 ProfileManager.list().isNotEmpty()
             }
             needsKeySetup = !hasKey && !hasProfiles && !pendingStartVpn
+            if (!needsKeySetup && !pendingStartVpn &&
+                io.nekohasekai.sfa.compose.screen.setup.hasMissingPermissions(this@MainActivity)
+            ) {
+                showPermissionPrompt = true
+            }
         }
 
         LaunchedEffect(currentServiceStatus) {
@@ -1248,6 +1247,13 @@ class MainActivity :
                         KeyOnboardingScreen(
                             onActivated = { needsKeySetup = false },
                             modifier = Modifier.fillMaxSize(),
+                            showTrial = true,
+                        )
+                    }
+
+                    if (showPermissionPrompt) {
+                        io.nekohasekai.sfa.compose.screen.setup.MissingPermissionsDialog(
+                            onDismiss = { showPermissionPrompt = false },
                         )
                     }
                 }
