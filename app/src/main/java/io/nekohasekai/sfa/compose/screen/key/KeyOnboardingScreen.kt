@@ -91,6 +91,7 @@ fun KeyOnboardingScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val insets = LocalScaffoldPadding.current
+    val isTv = BuildConfig.IS_TV
 
     var manual by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
@@ -250,8 +251,8 @@ fun KeyOnboardingScreen(
     ) {
         Column(
             modifier = Modifier
+                .widthIn(max = if (BuildConfig.IS_TV) 560.dp else 1200.dp)
                 .fillMaxSize()
-                .widthIn(max = if (BuildConfig.IS_TV) 760.dp else 1200.dp)
                 .padding(top = insets.calculateTopPadding() + 8.dp)
                 .padding(horizontal = 20.dp, vertical = 10.dp)
                 .verticalScroll(rememberScrollState()),
@@ -259,7 +260,7 @@ fun KeyOnboardingScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(88.dp)
+                    .size(if (isTv) 64.dp else 88.dp)
                     .background(palette.accentContainer.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -267,16 +268,16 @@ fun KeyOnboardingScreen(
                     imageVector = Icons.Outlined.VpnKey,
                     contentDescription = null,
                     tint = palette.accent,
-                    modifier = Modifier.size(42.dp),
+                    modifier = Modifier.size(if (isTv) 30.dp else 42.dp),
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (isTv) 8.dp else 12.dp))
 
             Text(
                 text = "Ключ доступа",
                 color = palette.textPrimary,
-                fontSize = 24.sp,
+                fontSize = if (isTv) 20.sp else 24.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = 1.5.sp,
                 textAlign = TextAlign.Center,
@@ -288,11 +289,11 @@ fun KeyOnboardingScreen(
                 text = "Вставьте ключ доступа, который выдал бот LinkPath " +
                     "(ASH-XXXX-XXXX-XXXX), или ссылку-подписку.",
                 color = palette.textMuted,
-                fontSize = 13.sp,
+                fontSize = if (isTv) 12.sp else 13.sp,
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(if (isTv) 8.dp else 14.dp))
 
             if (keyExpiresAt > 0L && pendingKey == null && pendingLink == null) {
                 Surface(
@@ -404,50 +405,54 @@ fun KeyOnboardingScreen(
             }
 
             if (!manual) {
-                OutlinedButton(
-                    onClick = { readClipboard() },
-                    enabled = !busy && foundKey == null && foundLink == null,
-                    border = BorderStroke(1.dp, palette.outline),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Icon(
-                        Icons.Outlined.ContentPaste,
-                        contentDescription = null,
-                        tint = palette.textPrimary,
-                    )
-                    Spacer(Modifier.size(10.dp))
-                    Text(
-                        "Вставить из буфера",
-                        color = palette.textPrimary,
-                        fontWeight = FontWeight.Bold,
-                    )
+                // На телевизоре нет ни камеры, ни удобного буфера — только
+                // «Попробовать бесплатно» и ручной ввод с экранной клавиатуры.
+                if (!isTv) {
+                    OutlinedButton(
+                        onClick = { readClipboard() },
+                        enabled = !busy && foundKey == null && foundLink == null,
+                        border = BorderStroke(1.dp, palette.outline),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.ContentPaste,
+                            contentDescription = null,
+                            tint = palette.textPrimary,
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        Text(
+                            "Вставить из буфера",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    OutlinedButton(
+                        onClick = {
+                            error = null
+                            showScanner = true
+                        },
+                        enabled = !busy,
+                        border = BorderStroke(1.dp, palette.outline),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.QrCodeScanner,
+                            contentDescription = null,
+                            tint = palette.textPrimary,
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        Text(
+                            "Сканировать QR",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
                 }
-
-                Spacer(Modifier.height(8.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        error = null
-                        showScanner = true
-                    },
-                    enabled = !busy,
-                    border = BorderStroke(1.dp, palette.outline),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Icon(
-                        Icons.Filled.QrCodeScanner,
-                        contentDescription = null,
-                        tint = palette.textPrimary,
-                    )
-                    Spacer(Modifier.size(10.dp))
-                    Text(
-                        "Сканировать QR",
-                        color = palette.textPrimary,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-
-                Spacer(Modifier.height(8.dp))
 
                 OutlinedButton(
                     onClick = {

@@ -83,6 +83,9 @@ private val WELCOME_POINTS = listOf(
 fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalAshPalette.current
     val insets = LocalScaffoldPadding.current
+    val isTv = BuildConfig.IS_TV
+    val emblemSize = if (isTv) 104.dp else 124.dp
+    val emblemIcon = if (isTv) 86.dp else 104.dp
 
     Box(
         modifier = modifier
@@ -94,10 +97,10 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Column(
             modifier = Modifier
+                .widthIn(max = if (isTv) 560.dp else 1200.dp)
                 .fillMaxSize()
-                .widthIn(max = if (BuildConfig.IS_TV) 760.dp else 1200.dp)
                 .padding(top = insets.calculateTopPadding())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 24.dp, vertical = if (isTv) 10.dp else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
@@ -107,24 +110,24 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(if (isTv) 6.dp else 24.dp))
                 Box(
                     modifier = Modifier
-                        .size(124.dp)
+                        .size(emblemSize)
                         .background(palette.accentContainer.copy(alpha = 0.55f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_launcher_foreground),
                         contentDescription = "LinkPath",
-                        modifier = Modifier.size(104.dp),
+                        modifier = Modifier.size(emblemIcon),
                     )
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(if (isTv) 10.dp else 18.dp))
                 Text(
                     text = "LinkPath",
                     color = palette.textPrimary,
-                    fontSize = 30.sp,
+                    fontSize = if (isTv) 26.sp else 30.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.sp,
                 )
@@ -132,13 +135,13 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
                 Text(
                     text = "VPN, который просто работает",
                     color = palette.textMuted,
-                    fontSize = 14.sp,
+                    fontSize = if (isTv) 13.sp else 14.sp,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(if (isTv) 12.dp else 22.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isTv) 6.dp else 10.dp),
                 ) {
                     WELCOME_POINTS.forEach { point ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -146,23 +149,27 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
                                 Icons.Outlined.Check,
                                 contentDescription = null,
                                 tint = palette.accent,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(if (isTv) 16.dp else 18.dp),
                             )
                             Spacer(Modifier.width(10.dp))
                             Text(
                                 text = point,
                                 color = palette.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = if (isTv) 13.sp else 14.sp,
                             )
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(if (isTv) 10.dp else 24.dp))
             }
 
             Button(
                 onClick = onNext,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
+                modifier = if (isTv) {
+                    Modifier.width(420.dp).height(50.dp)
+                } else {
+                    Modifier.fillMaxWidth().height(54.dp)
+                },
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.accent,
@@ -180,6 +187,7 @@ fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalAshPalette.current
     val insets = LocalScaffoldPadding.current
     val request = rememberPermissionRequest(onFinished = onDone)
+    val isTv = BuildConfig.IS_TV
 
     Box(
         modifier = modifier
@@ -191,16 +199,16 @@ fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Column(
             modifier = Modifier
+                .widthIn(max = if (isTv) 560.dp else 1200.dp)
                 .fillMaxSize()
-                .widthIn(max = if (BuildConfig.IS_TV) 760.dp else 1200.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(top = insets.calculateTopPadding() + 24.dp)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(top = insets.calculateTopPadding() + if (isTv) 8.dp else 24.dp)
+                .padding(horizontal = 24.dp, vertical = if (isTv) 10.dp else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
-                    .size(112.dp)
+                    .size(if (isTv) 84.dp else 112.dp)
                     .background(palette.accentContainer.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -208,14 +216,14 @@ fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                     Icons.Outlined.Shield,
                     contentDescription = null,
                     tint = palette.accent,
-                    modifier = Modifier.size(54.dp),
+                    modifier = Modifier.size(if (isTv) 44.dp else 54.dp),
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(if (isTv) 10.dp else 18.dp))
             Text(
                 text = "Разрешения",
                 color = palette.textPrimary,
-                fontSize = 26.sp,
+                fontSize = if (isTv) 22.sp else 26.sp,
                 fontWeight = FontWeight.Black,
                 textAlign = TextAlign.Center,
             )
@@ -224,39 +232,48 @@ fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
                 text = "Приложению нужны разрешения, чтобы работать стабильно. " +
                     "Android спросит их по очереди — это займёт несколько секунд.",
                 color = palette.textMuted,
-                fontSize = 14.sp,
+                fontSize = if (isTv) 13.sp else 14.sp,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(if (isTv) 12.dp else 20.dp))
             PermissionRow(
                 icon = Icons.Outlined.Shield,
                 title = "VPN-подключение",
                 text = "системное разрешение на туннель — один раз",
+                isTv = isTv,
             )
             PermissionRow(
                 icon = Icons.Outlined.Notifications,
                 title = "Уведомления",
                 text = "статус подключения и напоминание о сроке",
+                isTv = isTv,
             )
             PermissionRow(
                 icon = Icons.Outlined.Wifi,
                 title = "Локальная сеть",
                 text = "чтобы VPN работал в Wi-Fi и мобильной сети",
+                isTv = isTv,
             )
             PermissionRow(
                 icon = Icons.Outlined.Layers,
                 title = "Плитка в шторке",
                 text = "включение VPN одним касанием",
+                isTv = isTv,
             )
             PermissionRow(
                 icon = Icons.Outlined.BatteryChargingFull,
                 title = "Работа в фоне",
                 text = "чтобы система не останавливала VPN",
+                isTv = isTv,
             )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(if (isTv) 12.dp else 22.dp))
             Button(
                 onClick = request,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
+                modifier = if (isTv) {
+                    Modifier.width(420.dp).height(50.dp)
+                } else {
+                    Modifier.fillMaxWidth().height(54.dp)
+                },
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.accent,
@@ -268,7 +285,11 @@ fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onDone,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
+                modifier = if (isTv) {
+                    Modifier.width(420.dp).height(48.dp)
+                } else {
+                    Modifier.fillMaxWidth().height(52.dp)
+                },
                 border = BorderStroke(1.dp, palette.outline),
             ) {
                 Text("Пропустить", color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
@@ -286,12 +307,12 @@ fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PermissionRow(icon: ImageVector, title: String, text: String) {
+private fun PermissionRow(icon: ImageVector, title: String, text: String, isTv: Boolean = false) {
     val palette = LocalAshPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 7.dp),
+            .padding(vertical = if (isTv) 3.dp else 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
