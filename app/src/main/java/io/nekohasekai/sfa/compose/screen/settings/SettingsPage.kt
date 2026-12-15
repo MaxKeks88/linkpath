@@ -52,6 +52,7 @@ internal val AshGold: Color
 fun SettingsPage(
     title: String,
     navController: NavController,
+    bottomContent: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     OverrideTopBar {
@@ -75,13 +76,20 @@ fun SettingsPage(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(AshBgTop, AshBgMid, AshBgBottom)))
-            .verticalScroll(rememberScrollState())
             .padding(
                 top = scaffoldPadding.calculateTopPadding() + 8.dp,
                 bottom = scaffoldPadding.calculateBottomPadding() + 8.dp,
             ),
-        content = content,
-    )
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            content = content,
+        )
+        bottomContent?.invoke()
+    }
 }
 
 @Composable

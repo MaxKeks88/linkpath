@@ -102,6 +102,18 @@ object AshActivation {
         }
     }
 
+    /** После оплаты в приложении: поставить профили по ссылке подписки. */
+    suspend fun applyPaidSubscription(context: Context, subscriptionUrl: String): Outcome {
+        val token = AshProfiles.parseToken(subscriptionUrl)
+            ?: return Outcome.Failed("Сервер не выдал ссылку подписки. Напишите в поддержку.")
+        return try {
+            AshProfiles.replace(context, token)
+            Outcome.Success(0L, 0)
+        } catch (e: Exception) {
+            Outcome.Failed("Не удалось загрузить профиль. Проверьте интернет и повторите.")
+        }
+    }
+
     private suspend fun installProfiles(context: Context, token: String): Outcome = try {
         AshProfiles.replace(context, token)
         Outcome.Success(0L, 0)

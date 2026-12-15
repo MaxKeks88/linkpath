@@ -32,38 +32,31 @@ object AshUpdater {
         ) { onProgress(it) }
     }
 
-    /** Можно ли сразу открывать установщик (Android 8+ требует разрешение). */
-    fun canInstall(context: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-            context.packageManager.canRequestPackageInstalls()
+    /** Разрешение на установку не запрашиваем: обновление идёт через браузер. */
+    fun canInstall(context: Context): Boolean = true
 
-    /** Открыть системный экран «Установка неизвестных приложений» для LinkPath. */
-    fun openInstallPermission(context: Context): Boolean = runCatching {
-        context.startActivity(
-            Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}"),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
-        true
-    }.getOrElse {
-        Log.w(TAG, "cannot open unknown sources settings: ${it.javaClass.simpleName}")
-        false
-    }
+    /** Больше не используется: LinkPath не просит право устанавливать APK. */
+    fun openInstallPermission(context: Context): Boolean = false
 
-    /** Открыть системный установщик с уже скачанным APK. */
-    fun launchInstaller(context: Context, file: File): Boolean = runCatching {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.cache", file)
-        val intent =
-            Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        context.startActivity(intent)
-        true
-    }.getOrElse {
-        Log.w(TAG, "cannot launch installer: ${it.javaClass.simpleName}")
-        false
+    /**
+     * Обновление без права «устанавливать неизвестные приложения»: после
+     * скачивания открываем страницу релиза в браузере — там APK скачивается
+     * и ставится системным установщиком.
+     */
+    fun launchInstaller(context: Context, file: File): Boolean {
+        runCatching { file.delete() }
+        val url = AshUpdateState.available?.releaseUrl.orEmpty()
+        if (url.isBlank()) return false
+        return runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            true
+        }.getOrElse {
+            Log.w(TAG, "cannot open release page: ${it.javaClass.simpleName}")
+            false
+        }
     }
 
     /** Страница релиза в браузере, если скачать не удалось. */

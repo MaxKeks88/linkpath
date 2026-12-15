@@ -24,6 +24,83 @@ object AshKeyApi {
     /** Настройки пробного периода с сервера. */
     data class TrialConfig(val enabled: Boolean, val days: Int)
 
+    /** Оплата через ЮKassa из приложения. */
+    sealed interface PayResult {
+        data class Created(val paymentId: String, val paymentUrl: String) : PayResult
+
+        data class Paid(
+            val subscriptionUrl: String,
+            val expiresAt: Long,
+            val daysLeft: Int,
+        ) : PayResult
+
+        data class Waiting(val paymentId: String) : PayResult
+
+        data class Cancelled(val paymentId: String) : PayResult
+
+        data class Failure(val code: String, val message: String) : PayResult
+    }
+
+    suspend fun createPayment(
+        months: Int,
+        device: String,
+        method: String = "",
+    ): PayResult = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+            put("months", months)
+            put("device", device)
+            if (method.isNotBlank()) put("method", method)
+        }.toString()
+        val text = try {
+            LinkPathHttp.post("$BASE_PATH/pay/app", payload)
+        } catch (e: Exception) {
+            return@withContext PayResult.Failure(
+                "network",
+                "Нет связи с сервером оплаты. Проверьте интернет и попробуйте ещё раз.",
+            )
+        }
+        val json = runCatching { JSONObject(text) }.getOrNull()
+        if (json?.optBoolean("ok") == true) {
+            val id = json.optString("payment_id", "")
+            val url = json.optString("payment_url", "")
+            if (id.isNotBlank() && url.isNotBlank()) return@withContext PayResult.Created(id, url)
+        }
+        PayResult.Failure(
+            json?.optString("error").orEmpty().ifEmpty { "payment_error" },
+            json?.optString("message").orEmpty().ifEmpty {
+                "Не удалось создать оплату. Попробуйте ещё раз."
+            },
+        )
+    }
+
+    suspend fun checkPayment(paymentId: String): PayResult = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply { put("payment_id", paymentId) }.toString()
+        val text = try {
+            LinkPathHttp.post("$BASE_PATH/pay/check", payload)
+        } catch (e: Exception) {
+            return@withContext PayResult.Failure(
+                "network",
+                "Нет связи с сервером оплаты. Проверьте интернет.",
+            )
+        }
+        val json = runCatching { JSONObject(text) }.getOrNull()
+        if (json?.optBoolean("ok") != true) {
+            return@withContext PayResult.Failure(
+                json?.optString("error").orEmpty().ifEmpty { "payment_error" },
+                json?.optString("message").orEmpty().ifEmpty { "Сервер не ответил." },
+            )
+        }
+        when (json.optString("status", "")) {
+            "succeeded" -> PayResult.Paid(
+                subscriptionUrl = json.optString("subscription_url", ""),
+                expiresAt = json.optLong("expires_at", 0L),
+                daysLeft = json.optInt("days_left", 0),
+            )
+            "canceled" -> PayResult.Cancelled(paymentId)
+            else -> PayResult.Waiting(paymentId)
+        }
+    }
+
     sealed interface Result {
         data class Ok(val info: KeyInfo) : Result
 

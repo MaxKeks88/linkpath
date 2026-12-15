@@ -1,0 +1,348 @@
+package io.nekohasekai.sfa.compose.screen.setup
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.nekohasekai.sfa.BuildConfig
+import io.nekohasekai.sfa.ash.AshActivation
+import io.nekohasekai.sfa.ash.AshDevice
+import io.nekohasekai.sfa.ash.AshKeyApi
+import io.nekohasekai.sfa.compose.theme.LocalAshPalette
+import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Тарифы: месяцев -> цена в рублях (сумму на сервере считает он сам). */
+private val PAY_TARIFFS = listOf(1 to 199, 3 to 499, 6 to 899, 12 to 1490)
+
+/** Способы оплаты в нужном порядке: СБП первый, затем карта, затем остальные. */
+private val PAY_METHODS = listOf("sbp" to "СБП", "card" to "Карта", "other" to "Другие")
+
+private fun tariffDays(months: Int): Int = when (months) {
+    1 -> 30
+    3 -> 90
+    6 -> 180
+    12 -> 365
+    else -> months * 30
+}
+
+private fun tariffTitle(months: Int): String = when {
+    months % 10 == 1 && months % 100 != 11 -> "$months месяц"
+    months % 10 in 2..4 && months % 100 !in 12..14 -> "$months месяца"
+    else -> "$months месяцев"
+}
+
+/**
+ * Экран «Тарифы и оплата»: выбор тарифа, создание платежа в ЮKassa и
+ * автоматическая проверка оплаты (без похода в Telegram).
+ */
+@Composable
+fun SubscriptionPayScreen(
+    onPaid: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    /** Встроенный вид: без полноэкранного фона, заголовка-шапки и кнопки «Назад». */
+    embedded: Boolean = false,
+) {
+    val palette = LocalAshPalette.current
+    val insets = LocalScaffoldPadding.current
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val isTv = BuildConfig.IS_TV
+
+    var selected by remember { mutableIntStateOf(12) }
+    var payMethod by remember { mutableStateOf("sbp") }
+    var paymentId by remember { mutableStateOf("") }
+    var paymentUrl by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+
+    fun pay() {
+        if (busy) return
+        busy = true
+        error = ""
+        status = "Создаём оплату…"
+        scope.launch {
+            val device = AshDevice.id(context)
+            val method = payMethod
+            val result = withContext(Dispatchers.IO) {
+                runCatching { AshKeyApi.createPayment(selected, device, method) }.getOrNull()
+            } ?: AshKeyApi.PayResult.Failure("network", "Нет связи. Проверьте интернет.")
+            busy = false
+            when (result) {
+                is AshKeyApi.PayResult.Created -> {
+                    paymentId = result.paymentId
+                    paymentUrl = result.paymentUrl
+                    status = "Открыли страницу оплаты в браузере. После оплаты вернитесь сюда."
+                    runCatching { uriHandler.openUri(result.paymentUrl) }
+                }
+                is AshKeyApi.PayResult.Failure -> {
+                    status = ""
+                    error = result.message
+                }
+                else -> {
+                    status = ""
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(paymentId) {
+        if (paymentId.isBlank()) return@LaunchedEffect
+        var attempts = 0
+        while (attempts < 200) {
+            delay(3000)
+            attempts++
+            val check = withContext(Dispatchers.IO) {
+                runCatching { AshKeyApi.checkPayment(paymentId) }.getOrNull()
+            }
+            when (check) {
+                is AshKeyApi.PayResult.Paid -> {
+                    val url = check.subscriptionUrl
+                    if (url.isBlank()) {
+                        status = "Оплата получена. Откройте «Мой ключ» и нажмите «Обновить статус»."
+                        return@LaunchedEffect
+                    }
+                    val applied = withContext(Dispatchers.IO) {
+                        runCatching { AshActivation.applyPaidSubscription(context, url) }.getOrNull()
+                    }
+                    if (applied is AshActivation.Outcome.Success) {
+                        onPaid()
+                    } else {
+                        status = (applied as? AshActivation.Outcome.Failed)?.message
+                            ?: "Оплата получена, но профиль не загрузился. Нажмите «Проверить» ещё раз."
+                    }
+                    return@LaunchedEffect
+                }
+                is AshKeyApi.PayResult.Cancelled -> {
+                    status = "Платёж отменён. Можно выбрать тариф и оплатить снова."
+                    paymentId = ""
+                    return@LaunchedEffect
+                }
+                is AshKeyApi.PayResult.Failure -> {
+                    status = check.message
+                }
+                else -> {
+                    status = "Ждём оплату… (проверено ${attempts})"
+                }
+            }
+        }
+        status = "Оплата не поступила. Нажмите «Проверить оплату» или попробуйте снова."
+    }
+
+    val containerModifier = if (embedded) {
+        modifier
+    } else {
+        modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(palette.bgTop, palette.bgMid, palette.bgBottom)))
+    }
+    val columnModifier = if (embedded) {
+        Modifier.fillMaxWidth().padding(vertical = 6.dp)
+    } else {
+        Modifier
+            .widthIn(max = if (isTv) 520.dp else 560.dp)
+            .fillMaxSize()
+            .padding(top = insets.calculateTopPadding())
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 18.dp)
+    }
+
+    Box(
+        modifier = containerModifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = columnModifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Тарифы и оплата",
+                color = palette.textPrimary,
+                fontSize = if (isTv) 21.sp else 24.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.sp,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Оплата через СБП, картой или другим способом на странице ЮKassa. Подписка активируется автоматически.",
+                color = palette.textMuted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(14.dp))
+
+            PAY_TARIFFS.forEach { (months, price) ->
+                val active = months == selected
+                OutlinedButton(
+                    onClick = { if (paymentId.isBlank()) selected = months },
+                    modifier = Modifier.fillMaxWidth().height(58.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(
+                        if (active) 2.dp else 1.dp,
+                        if (active) palette.accent else palette.outlineVariant,
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (active) palette.accentContainer.copy(alpha = 0.55f) else palette.surfaceVariant.copy(alpha = 0.35f),
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = tariffTitle(months),
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = "$price ₽",
+                                color = if (active) palette.accent else palette.textPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                            )
+                            Text(
+                                text = "${Math.round(price * 1.0 / months)} ₽/мес",
+                                color = palette.textMuted,
+                                fontSize = 11.sp,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(9.dp))
+            }
+
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Способ оплаты",
+                color = palette.textMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PAY_METHODS.forEach { (key, title) ->
+                    val active = key == payMethod
+                    OutlinedButton(
+                        onClick = { if (paymentId.isBlank()) payMethod = key },
+                        enabled = paymentId.isBlank(),
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
+                        border = BorderStroke(
+                            if (active) 2.dp else 1.dp,
+                            if (active) palette.accent else palette.outlineVariant,
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (active) palette.accentContainer.copy(alpha = 0.55f) else palette.surfaceVariant.copy(alpha = 0.35f),
+                            contentColor = if (active) palette.accent else palette.textPrimary,
+                        ),
+                    ) {
+                        Text(
+                            text = title,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { pay() },
+                enabled = !busy && paymentId.isBlank(),
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.accent,
+                    contentColor = palette.onAccent,
+                ),
+            ) {
+                if (busy) {
+                    CircularProgressIndicator(color = palette.onAccent, strokeWidth = 2.dp, modifier = Modifier.height(20.dp))
+                    Spacer(Modifier.height(0.dp))
+                }
+                Text(
+                    text = if (busy) "Создаём оплату…" else "Оплатить ${PAY_TARIFFS.first { it.first == selected }.second} ₽",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                )
+            }
+
+            if (paymentId.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = { runCatching { uriHandler.openUri(paymentUrl) } },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.7f)),
+                ) {
+                    Text("Открыть оплату ещё раз", color = palette.textPrimary, fontSize = 14.sp)
+                }
+            }
+
+            if (status.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(status, color = palette.textMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+            }
+            if (error.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(error, color = palette.error, fontSize = 13.sp, textAlign = TextAlign.Center)
+            }
+
+            if (!embedded && onBack != null) {
+                Spacer(Modifier.height(14.dp))
+                TextButton(onClick = onBack) {
+                    Text("Назад", color = palette.textMuted, fontSize = 14.sp)
+                }
+            }
+            if (!embedded) Spacer(Modifier.height(10.dp))
+        }
+    }
+}

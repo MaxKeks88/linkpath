@@ -86,6 +86,8 @@ fun KeyOnboardingScreen(
     showTrial: Boolean = false,
     /** Если подписка уже активна: кнопка «Продолжить» (онбординг). */
     onContinue: (() -> Unit)? = null,
+    /** Кнопка «Назад» сверху (из онбординга — обратно на экран «Подписка»). */
+    onBack: (() -> Unit)? = null,
 ) {
     val palette = LocalAshPalette.current
     val context = LocalContext.current
@@ -258,6 +260,16 @@ fun KeyOnboardingScreen(
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            if (onBack != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Start,
+                ) {
+                    TextButton(onClick = onBack) {
+                        Text("← Назад", color = palette.textMuted, fontSize = 14.sp)
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(if (isTv) 64.dp else 88.dp)

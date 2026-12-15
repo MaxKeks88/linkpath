@@ -26,6 +26,8 @@ import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sfa.ash.AshActivation
 import io.nekohasekai.sfa.compose.screen.key.KeyOnboardingScreen
 import io.nekohasekai.sfa.compose.screen.setup.PermissionsScreen
+import io.nekohasekai.sfa.compose.screen.setup.SubscriptionOnboardingScreen
+import io.nekohasekai.sfa.compose.screen.setup.SubscriptionPayScreen
 import io.nekohasekai.sfa.compose.screen.setup.WelcomeScreen
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
 import io.nekohasekai.sfa.compose.theme.Theme
@@ -41,7 +43,7 @@ import kotlinx.coroutines.withContext
  */
 class SetupActivity : ComponentActivity() {
 
-    private enum class SetupStage { Loading, Welcome, Key, Permissions }
+    private enum class SetupStage { Loading, Welcome, Subscription, Key, Pay, Permissions }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,10 +58,12 @@ class SetupActivity : ComponentActivity() {
                     var stage by remember { mutableStateOf(SetupStage.Loading) }
 
                     LaunchedEffect(Unit) {
-                        // Восстанавливаем подписку устройства, чтобы карточка ключа
-                        // сразу показала срок; ошибку восстановления игнорируем.
-                        AshActivation.restoreDevice(this@SetupActivity)
+                        // Первый экран показываем сразу; восстановление подписки
+                        // устройства (это сеть) идёт в фоне и не задерживает старт.
                         stage = SetupStage.Welcome
+                        launch(Dispatchers.IO) {
+                            runCatching { AshActivation.restoreDevice(this@SetupActivity) }
+                        }
                     }
 
                     AnimatedContent(
@@ -75,13 +79,25 @@ class SetupActivity : ComponentActivity() {
                             SetupStage.Loading -> LoadingScreen()
 
                             SetupStage.Welcome -> WelcomeScreen(
-                                onNext = { stage = SetupStage.Key },
+                                onNext = { stage = SetupStage.Subscription },
+                            )
+
+                            SetupStage.Subscription -> SubscriptionOnboardingScreen(
+                                onTrialDone = { stage = SetupStage.Permissions },
+                                onBuy = { stage = SetupStage.Pay },
+                                onEnterKey = { stage = SetupStage.Key },
                             )
 
                             SetupStage.Key -> KeyOnboardingScreen(
                                 onActivated = { stage = SetupStage.Permissions },
-                                showTrial = true,
+                                showTrial = false,
                                 onContinue = { stage = SetupStage.Permissions },
+                                onBack = { stage = SetupStage.Subscription },
+                            )
+
+                            SetupStage.Pay -> SubscriptionPayScreen(
+                                onPaid = { stage = SetupStage.Permissions },
+                                onBack = { stage = SetupStage.Subscription },
                             )
 
                             SetupStage.Permissions -> PermissionsScreen(

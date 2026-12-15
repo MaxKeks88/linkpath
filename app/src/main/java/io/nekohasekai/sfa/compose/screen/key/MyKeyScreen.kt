@@ -64,7 +64,7 @@ private const val SUPPORT_BOT_USERNAME = "LinkPath_Support_bot"
  * гарантированно передаёт параметр — с `https://t.me/...` на телефоне
  * параметр иногда терялся. Если Telegram не установлен — открываем веб-ссылку.
  */
-private fun openSupportBot(context: android.content.Context, payload: String) {
+internal fun openSupportBot(context: android.content.Context, payload: String) {
     val deepLink = Uri.parse("tg://resolve?domain=$SUPPORT_BOT_USERNAME&start=$payload")
     val webLink = Uri.parse("$SUPPORT_BOT_URL?start=$payload")
     val started = runCatching {
@@ -327,19 +327,6 @@ fun MyKeyScreen(navController: NavController) {
                     Icon(Icons.Outlined.Link, contentDescription = null, tint = palette.gold)
                     Spacer(Modifier.size(8.dp))
                     Text("Продлить в боте", color = palette.gold)
-                }
-
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        val device = io.nekohasekai.sfa.ash.AshDevice.id(context)
-                        openSupportBot(context, "cab_$device")
-                    },
-                    border = BorderStroke(1.dp, palette.outline),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Text("💬 Открыть кабинет в Telegram")
                 }
 
                 Spacer(Modifier.height(10.dp))

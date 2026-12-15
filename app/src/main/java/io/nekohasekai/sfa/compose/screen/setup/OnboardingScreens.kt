@@ -14,11 +14,13 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,10 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Check
@@ -56,11 +56,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -79,13 +81,20 @@ private val WELCOME_POINTS = listOf(
     "Поддержка в Telegram",
 )
 
+/**
+ * Общий каркас трёх экранов онбординга: логотип всегда на одном уровне
+ * сверху, содержимое по центру, три точки-индикатора — в самом низу экрана.
+ */
 @Composable
-fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
+internal fun OnboardingScaffold(
+    activePage: Int,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val palette = LocalAshPalette.current
     val insets = LocalScaffoldPadding.current
     val isTv = BuildConfig.IS_TV
-    val emblemSize = if (isTv) 104.dp else 124.dp
-    val emblemIcon = if (isTv) 86.dp else 104.dp
+    val heroSize = if (isTv) 110.dp else 156.dp
 
     Box(
         modifier = modifier
@@ -99,85 +108,143 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .widthIn(max = if (isTv) 560.dp else 1200.dp)
                 .fillMaxSize()
-                .padding(top = insets.calculateTopPadding())
-                .padding(horizontal = 24.dp, vertical = if (isTv) 10.dp else 20.dp),
+                .padding(top = insets.calculateTopPadding() + if (isTv) 12.dp else 44.dp)
+                .padding(horizontal = 24.dp, vertical = if (isTv) 8.dp else 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            OnboardingEmblem(heroSize)
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-            ) {
-                Spacer(Modifier.height(if (isTv) 6.dp else 24.dp))
-                Box(
+                content = content,
+            )
+            OnboardingDots(activePage)
+        }
+    }
+}
+
+@Composable
+private fun OnboardingEmblem(size: Dp) {
+    val palette = LocalAshPalette.current
+    Box(
+        modifier = Modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            palette.accent.copy(alpha = 0.28f),
+                            palette.accent.copy(alpha = 0.06f),
+                            Color.Transparent,
+                        ),
+                    ),
+                    CircleShape,
+                ),
+        )
+        Image(
+            painter = painterResource(R.drawable.onboarding_emblem),
+            contentDescription = "LinkPath",
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun OnboardingDots(activePage: Int) {
+    val palette = LocalAshPalette.current
+    Row(
+        modifier = Modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(3) { index ->
+            val active = index == activePage
+            Box(
+                Modifier
+                    .size(if (active) 8.dp else 7.dp)
+                    .background(if (active) palette.accent else palette.outline, CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalAshPalette.current
+    val isTv = BuildConfig.IS_TV
+
+    OnboardingScaffold(activePage = 0, modifier = modifier) {
+        Text(
+            text = "LinkPath",
+            color = palette.textPrimary,
+            fontSize = if (isTv) 28.sp else 34.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 2.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "VPN, который просто работает",
+            color = palette.textMuted,
+            fontSize = if (isTv) 12.sp else 14.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(if (isTv) 10.dp else 16.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(if (isTv) 6.dp else 9.dp),
+        ) {
+            WELCOME_POINTS.forEach { point ->
+                Row(
                     modifier = Modifier
-                        .size(emblemSize)
-                        .background(palette.accentContainer.copy(alpha = 0.55f), CircleShape),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxWidth()
+                        .background(
+                            palette.surfaceVariant.copy(alpha = 0.45f),
+                            RoundedCornerShape(14.dp),
+                        )
+                        .border(
+                            BorderStroke(1.dp, palette.outlineVariant.copy(alpha = 0.7f)),
+                            RoundedCornerShape(14.dp),
+                        )
+                        .padding(horizontal = if (isTv) 12.dp else 14.dp, vertical = if (isTv) 7.dp else 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_launcher_foreground),
-                        contentDescription = "LinkPath",
-                        modifier = Modifier.size(emblemIcon),
+                    Icon(
+                        Icons.Outlined.Check,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(if (isTv) 16.dp else 19.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = point,
+                        color = palette.textPrimary,
+                        fontSize = if (isTv) 12.sp else 13.5.sp,
+                        lineHeight = if (isTv) 16.sp else 18.sp,
                     )
                 }
-                Spacer(Modifier.height(if (isTv) 10.dp else 18.dp))
-                Text(
-                    text = "LinkPath",
-                    color = palette.textPrimary,
-                    fontSize = if (isTv) 26.sp else 30.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 2.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "VPN, который просто работает",
-                    color = palette.textMuted,
-                    fontSize = if (isTv) 13.sp else 14.sp,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(if (isTv) 12.dp else 22.dp))
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(if (isTv) 6.dp else 10.dp),
-                ) {
-                    WELCOME_POINTS.forEach { point ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = palette.accent,
-                                modifier = Modifier.size(if (isTv) 16.dp else 18.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = point,
-                                color = palette.textPrimary,
-                                fontSize = if (isTv) 13.sp else 14.sp,
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(if (isTv) 10.dp else 24.dp))
             }
-
-            Button(
-                onClick = onNext,
-                modifier = if (isTv) {
-                    Modifier.width(420.dp).height(50.dp)
-                } else {
-                    Modifier.fillMaxWidth().height(54.dp)
-                },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.accent,
-                    contentColor = palette.onAccent,
-                ),
-            ) {
-                Text("Далее", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
+        }
+        Spacer(Modifier.height(if (isTv) 10.dp else 16.dp))
+        Button(
+            onClick = onNext,
+            modifier = if (isTv) {
+                Modifier.width(420.dp).height(50.dp)
+            } else {
+                Modifier.fillMaxWidth().height(56.dp)
+            },
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = palette.onAccent,
+            ),
+        ) {
+            Text("Далее", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
     }
 }
@@ -185,147 +252,73 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalAshPalette.current
-    val insets = LocalScaffoldPadding.current
     val request = rememberPermissionRequest(onFinished = onDone)
     val isTv = BuildConfig.IS_TV
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(listOf(palette.bgTop, palette.bgMid, palette.bgBottom)),
+    OnboardingScaffold(activePage = 2, modifier = modifier) {
+        Text(
+            text = "Разрешения",
+            color = palette.textPrimary,
+            fontSize = if (isTv) 20.sp else 22.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(if (isTv) 8.dp else 10.dp))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            PermissionRow(icon = Icons.Outlined.Shield, title = "VPN-подключение", isTv = isTv)
+            PermissionRow(icon = Icons.Outlined.Notifications, title = "Уведомления", isTv = isTv)
+            PermissionRow(icon = Icons.Outlined.Wifi, title = "Локальная сеть", isTv = isTv)
+            PermissionRow(icon = Icons.Outlined.Layers, title = "Плитка в шторке", isTv = isTv)
+            PermissionRow(icon = Icons.Outlined.BatteryChargingFull, title = "Работа в фоне", isTv = isTv)
+        }
+        Spacer(Modifier.height(if (isTv) 10.dp else 14.dp))
+        Button(
+            onClick = request,
+            modifier = if (isTv) {
+                Modifier.width(420.dp).height(48.dp)
+            } else {
+                Modifier.fillMaxWidth().height(50.dp)
+            },
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = palette.onAccent,
             ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = if (isTv) 560.dp else 1200.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(top = insets.calculateTopPadding() + if (isTv) 8.dp else 24.dp)
-                .padding(horizontal = 24.dp, vertical = if (isTv) 10.dp else 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(if (isTv) 84.dp else 112.dp)
-                    .background(palette.accentContainer.copy(alpha = 0.55f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Outlined.Shield,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(if (isTv) 44.dp else 54.dp),
-                )
-            }
-            Spacer(Modifier.height(if (isTv) 10.dp else 18.dp))
-            Text(
-                text = "Разрешения",
-                color = palette.textPrimary,
-                fontSize = if (isTv) 22.sp else 26.sp,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Приложению нужны разрешения, чтобы работать стабильно. " +
-                    "Android спросит их по очереди — это займёт несколько секунд.",
-                color = palette.textMuted,
-                fontSize = if (isTv) 13.sp else 14.sp,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(if (isTv) 12.dp else 20.dp))
-            PermissionRow(
-                icon = Icons.Outlined.Shield,
-                title = "VPN-подключение",
-                text = "системное разрешение на туннель — один раз",
-                isTv = isTv,
-            )
-            PermissionRow(
-                icon = Icons.Outlined.Notifications,
-                title = "Уведомления",
-                text = "статус подключения и напоминание о сроке",
-                isTv = isTv,
-            )
-            PermissionRow(
-                icon = Icons.Outlined.Wifi,
-                title = "Локальная сеть",
-                text = "чтобы VPN работал в Wi-Fi и мобильной сети",
-                isTv = isTv,
-            )
-            PermissionRow(
-                icon = Icons.Outlined.Layers,
-                title = "Плитка в шторке",
-                text = "включение VPN одним касанием",
-                isTv = isTv,
-            )
-            PermissionRow(
-                icon = Icons.Outlined.BatteryChargingFull,
-                title = "Работа в фоне",
-                text = "чтобы система не останавливала VPN",
-                isTv = isTv,
-            )
-            Spacer(Modifier.height(if (isTv) 12.dp else 22.dp))
-            Button(
-                onClick = request,
-                modifier = if (isTv) {
-                    Modifier.width(420.dp).height(50.dp)
-                } else {
-                    Modifier.fillMaxWidth().height(54.dp)
-                },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.accent,
-                    contentColor = palette.onAccent,
-                ),
-            ) {
-                Text("Разрешить", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = onDone,
-                modifier = if (isTv) {
-                    Modifier.width(420.dp).height(48.dp)
-                } else {
-                    Modifier.fillMaxWidth().height(52.dp)
-                },
-                border = BorderStroke(1.dp, palette.outline),
-            ) {
-                Text("Пропустить", color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = "Без разрешений приложение может работать нестабильно — " +
-                    "их можно выдать позже на главном экране.",
-                color = palette.textMuted,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-            )
+            Text("Разрешить", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(
+            onClick = onDone,
+            modifier = if (isTv) {
+                Modifier.width(420.dp).height(44.dp)
+            } else {
+                Modifier.fillMaxWidth().height(46.dp)
+            },
+            border = BorderStroke(1.dp, palette.outline),
+        ) {
+            Text("Пропустить", color = palette.textPrimary, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
-private fun PermissionRow(icon: ImageVector, title: String, text: String, isTv: Boolean = false) {
+private fun PermissionRow(icon: ImageVector, title: String, isTv: Boolean = false) {
     val palette = LocalAshPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = if (isTv) 3.dp else 7.dp),
+            .padding(vertical = if (isTv) 3.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             icon,
             contentDescription = null,
             tint = palette.accent,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(if (isTv) 18.dp else 20.dp),
         )
         Spacer(Modifier.width(12.dp))
-        Column {
-            Text(title, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            Text(text, color = palette.textMuted, fontSize = 12.sp)
-        }
+        Text(title, color = palette.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -384,8 +377,7 @@ fun batteryOptimizationIgnored(context: Context): Boolean {
 fun hasMissingPermissions(context: Context): Boolean =
     !localNetworkGranted(context) ||
         !vpnConsentGranted(context) ||
-        !notificationsGranted(context) ||
-        !batteryOptimizationIgnored(context)
+        !notificationsGranted(context)
 
 /**
  * По очереди показывает системные диалоги: уведомления → VPN → батарея → плитка.
@@ -439,11 +431,11 @@ fun rememberPermissionRequest(onFinished: () -> Unit = {}): () -> Unit {
 
             4 -> {
                 if (!batteryOptimizationIgnored(context)) {
-                    val intent = Intent(
-                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:${context.packageName}"),
-                    )
-                    batteryLauncher.launch(intent)
+                    runCatching {
+                        batteryLauncher.launch(
+                            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                        )
+                    }.onFailure { step = 5 }
                 } else {
                     step = 5
                 }

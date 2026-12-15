@@ -38,6 +38,8 @@ import io.nekohasekai.sfa.compose.screen.settings.ProfileOverrideScreen
 import io.nekohasekai.sfa.compose.screen.settings.RemoteControlScreen
 import io.nekohasekai.sfa.compose.screen.settings.ServiceSettingsScreen
 import io.nekohasekai.sfa.compose.screen.settings.SettingsScreen
+import io.nekohasekai.sfa.compose.screen.settings.SubscriptionSettingsScreen
+import io.nekohasekai.sfa.compose.screen.setup.SubscriptionPayScreen
 import io.nekohasekai.sfa.compose.screen.settings.TailscaleFontPickerScreen
 import io.nekohasekai.sfa.compose.screen.settings.TailscaleGhosttyConfigEditorScreen
 import io.nekohasekai.sfa.compose.screen.settings.TailscaleTerminalConfigScreen
@@ -651,6 +653,29 @@ fun NavHost(
             popExitTransition = slideOutToRight,
         ) {
             MyKeyScreen(navController = navController)
+        }
+
+        composable(
+            route = "settings/subscription",
+            enterTransition = slideInFromRight,
+            exitTransition = slideOutToLeft,
+            popEnterTransition = slideInFromLeft,
+            popExitTransition = slideOutToRight,
+        ) {
+            SubscriptionSettingsScreen(navController = navController)
+        }
+
+        composable(
+            route = "settings/pay",
+            enterTransition = slideInFromRight,
+            exitTransition = slideOutToLeft,
+            popEnterTransition = slideInFromLeft,
+            popExitTransition = slideOutToRight,
+        ) {
+            SubscriptionPayScreen(
+                onPaid = { navController.popBackStack("settings", false) },
+                onBack = { navController.popBackStack() },
+            )
         }
 
         composable(
