@@ -24,6 +24,48 @@ object AshKeyApi {
     /** Настройки пробного периода с сервера. */
     data class TrialConfig(val enabled: Boolean, val days: Int)
 
+    /** Чек НПД по успешному платежу устройства. */
+    data class ReceiptInfo(
+        val paymentId: String,
+        val amount: Int,
+        val months: Int,
+        val days: Int,
+        val paidAt: Long,
+        val receiptUuid: String,
+        val receiptUrl: String,
+    )
+
+    /** Список чеков устройства (для экрана «Подписка»). */
+    suspend fun paymentReceipts(device: String): List<ReceiptInfo> = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply { put("device", device) }.toString()
+        val text = try {
+            LinkPathHttp.post("$BASE_PATH/pay/receipts", payload)
+        } catch (e: Exception) {
+            return@withContext emptyList()
+        }
+        val json = runCatching { JSONObject(text) }.getOrNull() ?: return@withContext emptyList()
+        if (!json.optBoolean("ok")) return@withContext emptyList()
+        val arr = json.optJSONArray("receipts") ?: return@withContext emptyList()
+        buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val url = o.optString("receipt_url", "")
+                if (url.isBlank()) continue
+                add(
+                    ReceiptInfo(
+                        paymentId = o.optString("payment_id", ""),
+                        amount = o.optInt("amount", 0),
+                        months = o.optInt("months", 0),
+                        days = o.optInt("days", 0),
+                        paidAt = o.optLong("paid_ts", 0L),
+                        receiptUuid = o.optString("receipt_uuid", ""),
+                        receiptUrl = url,
+                    ),
+                )
+            }
+        }
+    }
+
     /** Оплата через ЮKassa из приложения. */
     sealed interface PayResult {
         data class Created(val paymentId: String, val paymentUrl: String) : PayResult
@@ -32,6 +74,9 @@ object AshKeyApi {
             val subscriptionUrl: String,
             val expiresAt: Long,
             val daysLeft: Int,
+            val receiptUrl: String = "",
+            val paidDays: Int = 0,
+            val trialBonusDays: Int = 0,
         ) : PayResult
 
         data class Waiting(val paymentId: String) : PayResult
@@ -95,6 +140,9 @@ object AshKeyApi {
                 subscriptionUrl = json.optString("subscription_url", ""),
                 expiresAt = json.optLong("expires_at", 0L),
                 daysLeft = json.optInt("days_left", 0),
+                receiptUrl = json.optString("receipt_url", ""),
+                paidDays = json.optInt("paid_days", 0),
+                trialBonusDays = json.optInt("trial_bonus_days", 0),
             )
             "canceled" -> PayResult.Cancelled(paymentId)
             else -> PayResult.Waiting(paymentId)

@@ -64,6 +64,7 @@ import androidx.navigation.NavController
 import io.nekohasekai.sfa.ash.AshDevice
 import io.nekohasekai.sfa.ash.AshKeyApi
 import io.nekohasekai.sfa.ash.AshKeyStore
+import io.nekohasekai.sfa.compose.component.BonusInstructionDialog
 import io.nekohasekai.sfa.compose.screen.dashboard.DashboardViewModel
 import io.nekohasekai.sfa.compose.screen.home.AshUpdateState
 import io.nekohasekai.sfa.compose.screen.key.openSupportBot
@@ -88,6 +89,7 @@ fun SettingsScreen(navController: NavController) {
         mutableIntStateOf(daysUntilLocal(AshKeyStore.activeExpiresAt()))
     }
     var bonusAvailable by remember { mutableStateOf(false) }
+    var showBonusInstruction by remember { mutableStateOf(false) }
 
     fun refreshDeviceState() {
         scope.launch {
@@ -141,9 +143,7 @@ fun SettingsScreen(navController: NavController) {
 
         if (bonusAvailable) {
             GiftCard(
-                onClick = {
-                    openSupportBot(context, "bonus_${AshDevice.id(context)}")
-                },
+                onClick = { showBonusInstruction = true },
             )
         }
 
@@ -195,6 +195,16 @@ fun SettingsScreen(navController: NavController) {
         }
 
         Spacer(Modifier.height(16.dp))
+    }
+
+    if (showBonusInstruction) {
+        BonusInstructionDialog(
+            onDismiss = { showBonusInstruction = false },
+            onOpenBot = {
+                showBonusInstruction = false
+                openSupportBot(context, "bonus_${AshDevice.id(context)}")
+            },
+        )
     }
 }
 

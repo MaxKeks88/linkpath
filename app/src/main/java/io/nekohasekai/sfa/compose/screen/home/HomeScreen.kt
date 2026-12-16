@@ -110,8 +110,12 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.nekohasekai.sfa.BuildConfig
+import io.nekohasekai.sfa.ash.AshDevice
+import io.nekohasekai.sfa.ash.AshKeyStore
 import io.nekohasekai.sfa.ash.AshSubscriptionReminder
+import io.nekohasekai.sfa.compose.component.BonusInstructionDialog
 import io.nekohasekai.sfa.compose.screen.dashboard.DashboardViewModel
+import io.nekohasekai.sfa.compose.screen.key.openSupportBot
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
 import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
@@ -208,6 +212,10 @@ fun HomeScreen(
     var showProblemReport by remember { mutableStateOf(false) }
     var showExpiredDialog by remember { mutableStateOf(false) }
     var subscription by remember { mutableStateOf<AshSubscriptionReminder.State?>(null) }
+    var showPaidBonusDialog by remember { mutableStateOf(false) }
+    var showBonusInstruction by remember { mutableStateOf(false) }
+    var paidBonusPaidDays by remember { mutableStateOf(30) }
+    var paidBonusDays by remember { mutableStateOf(5) }
 
     val refreshSubscription: () -> Unit = {
         val state = AshSubscriptionReminder.current()
@@ -220,6 +228,12 @@ fun HomeScreen(
 
     LaunchedEffect(Unit) {
         refreshSubscription()
+        val pendingBonus = AshKeyStore.pendingBonusDays()
+        if (pendingBonus > 0) {
+            paidBonusPaidDays = AshKeyStore.pendingPaidDays().takeIf { it > 0 } ?: 30
+            paidBonusDays = pendingBonus
+            showPaidBonusDialog = true
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -637,6 +651,53 @@ fun HomeScreen(
                 TextButton(onClick = { showExpiredDialog = false }) {
                     Text("Позже")
                 }
+            },
+        )
+    }
+
+    if (showPaidBonusDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showPaidBonusDialog = false
+                AshKeyStore.clearPendingPaidFree()
+            },
+            title = { Text("Подписка активна") },
+            text = {
+                Text(
+                    "Ваша подписка на $paidBonusPaidDays дней активна. " +
+                        "Мы добавили вам ещё $paidBonusDays дней бесплатно.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showPaidBonusDialog = false
+                        AshKeyStore.clearPendingPaidFree()
+                        showBonusInstruction = true
+                    },
+                ) {
+                    Text("Получить ещё $paidBonusDays бесплатных дней")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showPaidBonusDialog = false
+                        AshKeyStore.clearPendingPaidFree()
+                    },
+                ) {
+                    Text("Отлично")
+                }
+            },
+        )
+    }
+
+    if (showBonusInstruction) {
+        BonusInstructionDialog(
+            onDismiss = { showBonusInstruction = false },
+            onOpenBot = {
+                showBonusInstruction = false
+                openSupportBot(context, "bonus_${AshDevice.id(context)}")
             },
         )
     }

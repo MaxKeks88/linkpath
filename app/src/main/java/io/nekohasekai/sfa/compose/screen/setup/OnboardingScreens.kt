@@ -13,6 +13,12 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
@@ -37,11 +43,15 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -50,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -70,6 +81,7 @@ import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
+import kotlinx.coroutines.delay
 
 /** Плюсы продукта: то, что человек видит на первом экране. */
 private val WELCOME_POINTS = listOf(
@@ -163,7 +175,7 @@ private fun OnboardingDots(activePage: Int) {
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(3) { index ->
+        repeat(5) { index ->
             val active = index == activePage
             Box(
                 Modifier
@@ -249,13 +261,212 @@ fun WelcomeScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** Второй экран онбординга: анимированная подсказка про режимы «В России» и «За границей». */
+@Composable
+fun ModeIntroScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalAshPalette.current
+    val isTv = BuildConfig.IS_TV
+    var inRussia by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(3000)
+            inRussia = !inRussia
+        }
+    }
+
+    OnboardingScaffold(activePage = 1, modifier = modifier) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.92f)),
+            border = BorderStroke(1.dp, palette.outline.copy(alpha = 0.7f)),
+        ) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Outlined.Public,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "Режим работы",
+                            color = palette.textPrimary,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        AnimatedContent(
+                            targetState = inRussia,
+                            transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
+                            label = "modeIntroLabel",
+                        ) { ru ->
+                            Text(
+                                text = if (ru) "В России" else "За границей",
+                                color = palette.accent,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ModePill("В России", active = inRussia, modifier = Modifier.weight(1f))
+                    ModePill("За границей", active = !inRussia, modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                AnimatedContent(
+                    targetState = inRussia,
+                    transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
+                    label = "modeIntroButton",
+                ) { ru ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, palette.outline, RoundedCornerShape(14.dp))
+                            .padding(vertical = 11.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.SwapHoriz,
+                            contentDescription = null,
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (ru) "Переключить на «За границей»" else "Переключить на «В России»",
+                            color = palette.textPrimary,
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(if (isTv) 12.dp else 16.dp))
+        Text(
+            text = "Если вы находитесь в России, используйте режим «В России». " +
+                "Если вы за пределами России — включите в настройках режим «За границей».",
+            color = palette.textMuted,
+            fontSize = if (isTv) 12.sp else 13.5.sp,
+            lineHeight = if (isTv) 16.sp else 19.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(if (isTv) 12.dp else 18.dp))
+        Button(
+            onClick = onNext,
+            modifier = if (isTv) {
+                Modifier.width(420.dp).height(50.dp)
+            } else {
+                Modifier.fillMaxWidth().height(56.dp)
+            },
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = palette.onAccent,
+            ),
+        ) {
+            Text("Далее", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun ModePill(title: String, active: Boolean, modifier: Modifier = Modifier) {
+    val palette = LocalAshPalette.current
+    val bg by animateColorAsState(
+        targetValue = if (active) palette.accentContainer.copy(alpha = 0.85f) else palette.surfaceVariant.copy(alpha = 0.4f),
+        animationSpec = tween(450),
+        label = "modePillBg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (active) palette.accent else palette.textMuted,
+        animationSpec = tween(450),
+        label = "modePillFg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (active) palette.accent else palette.outlineVariant,
+        animationSpec = tween(450),
+        label = "modePillBorder",
+    )
+    Box(
+        modifier = modifier
+            .height(44.dp)
+            .background(bg, RoundedCornerShape(14.dp))
+            .border(if (active) 2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = title,
+            color = fg,
+            fontSize = 14.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+        )
+    }
+}
+
+/** Четвёртый экран онбординга: напоминание, где продлить подписку. */
+@Composable
+fun RenewalInfoScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalAshPalette.current
+    val isTv = BuildConfig.IS_TV
+
+    OnboardingScaffold(activePage = 3, modifier = modifier) {
+        Text(
+            text = "Продление подписки",
+            color = palette.textPrimary,
+            fontSize = if (isTv) 22.sp else 26.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(if (isTv) 10.dp else 14.dp))
+        Text(
+            text = "Вы всегда можете продлить подписку",
+            color = palette.textPrimary,
+            fontSize = if (isTv) 15.sp else 17.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "В настройках в разделе «Подписка» или в нашем Telegram-боте.",
+            color = palette.textMuted,
+            fontSize = if (isTv) 12.sp else 14.sp,
+            lineHeight = if (isTv) 17.sp else 20.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(if (isTv) 14.dp else 22.dp))
+        Button(
+            onClick = onNext,
+            modifier = if (isTv) {
+                Modifier.width(420.dp).height(50.dp)
+            } else {
+                Modifier.fillMaxWidth().height(56.dp)
+            },
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = palette.onAccent,
+            ),
+        ) {
+            Text("Далее", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        }
+    }
+}
+
 @Composable
 fun PermissionsScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalAshPalette.current
     val request = rememberPermissionRequest(onFinished = onDone)
     val isTv = BuildConfig.IS_TV
 
-    OnboardingScaffold(activePage = 2, modifier = modifier) {
+    OnboardingScaffold(activePage = 4, modifier = modifier) {
         Text(
             text = "Разрешения",
             color = palette.textPrimary,

@@ -24,10 +24,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sfa.ash.AshActivation
-import io.nekohasekai.sfa.compose.screen.key.KeyOnboardingScreen
+import io.nekohasekai.sfa.compose.screen.setup.ModeIntroScreen
+import io.nekohasekai.sfa.compose.screen.setup.OnboardingPayScreen
 import io.nekohasekai.sfa.compose.screen.setup.PermissionsScreen
-import io.nekohasekai.sfa.compose.screen.setup.SubscriptionOnboardingScreen
-import io.nekohasekai.sfa.compose.screen.setup.SubscriptionPayScreen
+import io.nekohasekai.sfa.compose.screen.setup.RenewalInfoScreen
 import io.nekohasekai.sfa.compose.screen.setup.WelcomeScreen
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
 import io.nekohasekai.sfa.compose.theme.Theme
@@ -37,13 +37,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Первый запуск: приветствие с плюсами → ключ доступа (или пробный период) →
- * системные разрешения → главный экран. Если подписка устройства уже есть,
- * она восстанавливается, а экран ключа показывает её срок и «Продолжить».
+ * Первый запуск: приветствие → режимы работы → тарифы и оплата (или пробный
+ * период) → где продлить → системные разрешения → главный экран. Если
+ * подписка устройства уже есть, она восстанавливается в фоне, а при наличии
+ * профилей приложение сразу открывает главный экран.
  */
 class SetupActivity : ComponentActivity() {
 
-    private enum class SetupStage { Loading, Welcome, Subscription, Key, Pay, Permissions }
+    private enum class SetupStage { Loading, Welcome, Modes, Subscribe, Renewal, Permissions }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -79,25 +80,19 @@ class SetupActivity : ComponentActivity() {
                             SetupStage.Loading -> LoadingScreen()
 
                             SetupStage.Welcome -> WelcomeScreen(
-                                onNext = { stage = SetupStage.Subscription },
+                                onNext = { stage = SetupStage.Modes },
                             )
 
-                            SetupStage.Subscription -> SubscriptionOnboardingScreen(
-                                onTrialDone = { stage = SetupStage.Permissions },
-                                onBuy = { stage = SetupStage.Pay },
-                                onEnterKey = { stage = SetupStage.Key },
+                            SetupStage.Modes -> ModeIntroScreen(
+                                onNext = { stage = SetupStage.Subscribe },
                             )
 
-                            SetupStage.Key -> KeyOnboardingScreen(
-                                onActivated = { stage = SetupStage.Permissions },
-                                showTrial = false,
-                                onContinue = { stage = SetupStage.Permissions },
-                                onBack = { stage = SetupStage.Subscription },
+                            SetupStage.Subscribe -> OnboardingPayScreen(
+                                onDone = { stage = SetupStage.Renewal },
                             )
 
-                            SetupStage.Pay -> SubscriptionPayScreen(
-                                onPaid = { stage = SetupStage.Permissions },
-                                onBack = { stage = SetupStage.Subscription },
+                            SetupStage.Renewal -> RenewalInfoScreen(
+                                onNext = { stage = SetupStage.Permissions },
                             )
 
                             SetupStage.Permissions -> PermissionsScreen(

@@ -38,6 +38,8 @@ object AshKeyStore {
     private const val FIELD_CHECKED = "checked_at"
     private const val FIELD_TRIAL_EXPIRES = "trial_expires_at"
     private const val FIELD_TRIAL_STATUS = "trial_status"
+    private const val FIELD_PENDING_PAID_DAYS = "pending_paid_days"
+    private const val FIELD_PENDING_BONUS_DAYS = "pending_bonus_days"
 
     private val prefs by lazy {
         Application.application.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -74,6 +76,27 @@ object AshKeyStore {
             .remove(FIELD_CHECKED)
             .remove(FIELD_TRIAL_EXPIRES)
             .remove(FIELD_TRIAL_STATUS)
+            .remove(FIELD_PENDING_PAID_DAYS)
+            .remove(FIELD_PENDING_BONUS_DAYS)
+            .apply()
+    }
+
+    /** После первой оплаты без пробного периода — показать окно с бонусом. */
+    fun setPendingPaidFree(paidDays: Int, bonusDays: Int) {
+        prefs.edit()
+            .putInt(FIELD_PENDING_PAID_DAYS, paidDays)
+            .putInt(FIELD_PENDING_BONUS_DAYS, bonusDays)
+            .apply()
+    }
+
+    fun pendingPaidDays(): Int = prefs.getInt(FIELD_PENDING_PAID_DAYS, 0)
+
+    fun pendingBonusDays(): Int = prefs.getInt(FIELD_PENDING_BONUS_DAYS, 0)
+
+    fun clearPendingPaidFree() {
+        prefs.edit()
+            .remove(FIELD_PENDING_PAID_DAYS)
+            .remove(FIELD_PENDING_BONUS_DAYS)
             .apply()
     }
 
