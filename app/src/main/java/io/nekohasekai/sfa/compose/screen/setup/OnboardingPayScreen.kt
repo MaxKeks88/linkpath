@@ -39,7 +39,11 @@ import kotlinx.coroutines.withContext
  * плюс жёлтая кнопка пробного периода под ними.
  */
 @Composable
-fun OnboardingPayScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun OnboardingPayScreen(
+    onDone: () -> Unit,
+    onEnterKey: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val palette = LocalAshPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -83,6 +87,7 @@ fun OnboardingPayScreen(onDone: () -> Unit, modifier: Modifier = Modifier) {
             onPaid = onDone,
             embedded = true,
             onboarding = true,
+            onEnterKey = onEnterKey,
             trialButton = {
                 Column(
                     modifier = Modifier.fillMaxWidth(),

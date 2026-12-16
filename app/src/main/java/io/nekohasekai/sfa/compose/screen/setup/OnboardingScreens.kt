@@ -351,8 +351,16 @@ fun ModeIntroScreen(onNext: () -> Unit, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(if (isTv) 12.dp else 16.dp))
         Text(
-            text = "Если вы находитесь в России, используйте режим «В России». " +
-                "Если вы за пределами России — включите в настройках режим «За границей».",
+            text = "Если вы находитесь в России, используйте режим «В России»: " +
+                "российские сайты будут работать напрямую — VPN не нужно выключать.",
+            color = palette.textMuted,
+            fontSize = if (isTv) 12.sp else 13.5.sp,
+            lineHeight = if (isTv) 16.sp else 19.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(if (isTv) 4.dp else 6.dp))
+        Text(
+            text = "Если вы за пределами России — включите в настройках режим «За границей».",
             color = palette.textMuted,
             fontSize = if (isTv) 12.sp else 13.5.sp,
             lineHeight = if (isTv) 16.sp else 19.sp,

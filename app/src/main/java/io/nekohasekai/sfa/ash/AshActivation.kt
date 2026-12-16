@@ -37,6 +37,12 @@ object AshActivation {
                     is Outcome.Success -> {
                         AshKeyStore.saveKey(key)
                         AshKeyStore.saveMeta(info.expiresAt, info.status)
+                        if (info.trialBonusDays > 0) {
+                            AshKeyStore.setPendingPaidFree(
+                                paidDays = info.addedDays,
+                                bonusDays = info.trialBonusDays,
+                            )
+                        }
                         Outcome.Success(info.expiresAt, info.daysLeft, activatedKey = true)
                     }
                 }

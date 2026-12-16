@@ -84,8 +84,6 @@ fun KeyOnboardingScreen(
     /** Вызывается, если подставили ссылку-подписку: профили есть, дни не добавлены. */
     onLinked: (() -> Unit)? = null,
     showTrial: Boolean = false,
-    /** Если подписка уже активна: кнопка «Продолжить» (онбординг). */
-    onContinue: (() -> Unit)? = null,
     /** Кнопка «Назад» сверху (из онбординга — обратно на экран «Подписка»). */
     onBack: (() -> Unit)? = null,
 ) {
@@ -261,12 +259,23 @@ fun KeyOnboardingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (onBack != null) {
+                Spacer(Modifier.height(if (isTv) 8.dp else 24.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.Start,
                 ) {
-                    TextButton(onClick = onBack) {
-                        Text("← Назад", color = palette.textMuted, fontSize = 14.sp)
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, palette.outline),
+                    ) {
+                        Text(
+                            "← Назад",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                        )
                     }
                 }
             }
@@ -488,21 +497,7 @@ fun KeyOnboardingScreen(
                     )
                 }
 
-                if (subscriptionActive && onContinue != null) {
-                    Spacer(Modifier.height(12.dp))
-
-                    Button(
-                        onClick = onContinue,
-                        enabled = !busy,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.accent,
-                            contentColor = palette.onAccent,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                    ) {
-                        Text("Продолжить", fontWeight = FontWeight.Bold)
-                    }
-                } else if (showTrial && trialDays > 0 && foundKey == null && foundLink == null) {
+                if (showTrial && trialDays > 0 && foundKey == null && foundLink == null) {
                     Spacer(Modifier.height(12.dp))
 
                     Button(

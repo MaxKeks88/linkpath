@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.lifecycle.lifecycleScope
 import io.nekohasekai.sfa.ash.AshActivation
+import io.nekohasekai.sfa.compose.screen.key.KeyOnboardingScreen
 import io.nekohasekai.sfa.compose.screen.setup.ModeIntroScreen
 import io.nekohasekai.sfa.compose.screen.setup.OnboardingPayScreen
 import io.nekohasekai.sfa.compose.screen.setup.PermissionsScreen
@@ -44,7 +45,7 @@ import kotlinx.coroutines.withContext
  */
 class SetupActivity : ComponentActivity() {
 
-    private enum class SetupStage { Loading, Welcome, Modes, Subscribe, Renewal, Permissions }
+    private enum class SetupStage { Loading, Welcome, Modes, Subscribe, Key, Renewal, Permissions }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -89,6 +90,13 @@ class SetupActivity : ComponentActivity() {
 
                             SetupStage.Subscribe -> OnboardingPayScreen(
                                 onDone = { stage = SetupStage.Renewal },
+                                onEnterKey = { stage = SetupStage.Key },
+                            )
+
+                            SetupStage.Key -> KeyOnboardingScreen(
+                                onActivated = { stage = SetupStage.Renewal },
+                                showTrial = false,
+                                onBack = { stage = SetupStage.Subscribe },
                             )
 
                             SetupStage.Renewal -> RenewalInfoScreen(

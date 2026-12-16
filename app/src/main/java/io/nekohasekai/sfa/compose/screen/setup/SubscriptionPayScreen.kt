@@ -85,6 +85,8 @@ fun SubscriptionPayScreen(
     /** Онбординг: компактная сетка тарифов 2×2 и жёлтая кнопка пробного периода. */
     onboarding: Boolean = false,
     trialButton: (@Composable () -> Unit)? = null,
+    /** В онбординге — кнопка «Ввести ключ» под кнопкой пробного периода. */
+    onEnterKey: (() -> Unit)? = null,
 ) {
     val palette = LocalAshPalette.current
     val insets = LocalScaffoldPadding.current
@@ -449,6 +451,23 @@ fun SubscriptionPayScreen(
                 if (trialButton != null) {
                     Spacer(Modifier.height(if (onboarding) 8.dp else 10.dp))
                     trialButton()
+                }
+
+                if (onboarding && onEnterKey != null) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onEnterKey,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.7f)),
+                    ) {
+                        Text(
+                            text = "Ввести ключ",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                        )
+                    }
                 }
 
                 if (status.isNotBlank()) {

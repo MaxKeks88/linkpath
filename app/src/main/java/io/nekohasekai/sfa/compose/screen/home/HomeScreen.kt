@@ -113,7 +113,11 @@ import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.ash.AshDevice
 import io.nekohasekai.sfa.ash.AshKeyStore
 import io.nekohasekai.sfa.ash.AshSubscriptionReminder
+import io.nekohasekai.sfa.compose.component.BonusCongratsDialog
 import io.nekohasekai.sfa.compose.component.BonusInstructionDialog
+import io.nekohasekai.sfa.compose.component.NEW_YEAR_DECOR_ENABLED
+import io.nekohasekai.sfa.compose.component.NewYearDecorationsOverlay
+import io.nekohasekai.sfa.compose.component.SnowfallOverlay
 import io.nekohasekai.sfa.compose.screen.dashboard.DashboardViewModel
 import io.nekohasekai.sfa.compose.screen.key.openSupportBot
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
@@ -399,6 +403,9 @@ fun HomeScreen(
             ),
     ) {
         AnimatedBackground()
+        if (NEW_YEAR_DECOR_ENABLED) {
+            SnowfallOverlay(modifier = Modifier.fillMaxSize())
+        }
 
         val scaffoldPadding = LocalScaffoldPadding.current
         val verticalInsets =
@@ -410,13 +417,14 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .padding(scaffoldPadding)
                 .heightIn(min = (maxHeight - verticalInsets).coerceAtLeast(0.dp))
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (isTv) 72.dp else 22.dp),
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTv) 72.dp else 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (update != null) {
@@ -464,7 +472,9 @@ fun HomeScreen(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = if (isTv) 72.dp else 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(Modifier.height(10.dp))
@@ -578,25 +588,34 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (downloadingUpdate) {
-                    LinearProgressIndicator(
-                        progress = { downloadProgress ?: 0f },
-                        modifier =
-                        Modifier
+                    Column(
+                        modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                        color = Teal,
-                        trackColor = SurfaceVariantTone,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "Скачивание обновления ${((downloadProgress ?: 0f) * 100).toInt()}%",
-                        color = TextMuted,
-                        fontSize = 11.sp,
-                    )
+                            .padding(horizontal = if (isTv) 72.dp else 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { downloadProgress ?: 0f },
+                            modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = Teal,
+                            trackColor = SurfaceVariantTone,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "Скачивание обновления ${((downloadProgress ?: 0f) * 100).toInt()}%",
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                 }
 
+                // Бегущая строка растянута на всю ширину экрана (края не обрезаны
+                // боковыми отступами колонки).
                 SupportTicker(onClick = null)
 
                 Spacer(Modifier.height(10.dp))
@@ -608,12 +627,21 @@ fun HomeScreen(
                         contentColor = palette.onAccentContainer,
                     ),
                     modifier = Modifier
+                        .padding(horizontal = if (isTv) 72.dp else 22.dp)
                         .fillMaxWidth()
                         .height(48.dp),
                 ) {
                     Text("🛠 Сообщить о проблеме", fontSize = 15.sp)
                 }
             }
+        }
+
+        if (NEW_YEAR_DECOR_ENABLED) {
+            NewYearDecorationsOverlay(
+                screenWidth = maxWidth,
+                screenHeight = maxHeight,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 
@@ -656,38 +684,17 @@ fun HomeScreen(
     }
 
     if (showPaidBonusDialog) {
-        AlertDialog(
-            onDismissRequest = {
+        BonusCongratsDialog(
+            paidDays = paidBonusPaidDays,
+            bonusDays = paidBonusDays,
+            onDismiss = {
                 showPaidBonusDialog = false
                 AshKeyStore.clearPendingPaidFree()
             },
-            title = { Text("Подписка активна") },
-            text = {
-                Text(
-                    "Ваша подписка на $paidBonusPaidDays дней активна. " +
-                        "Мы добавили вам ещё $paidBonusDays дней бесплатно.",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showPaidBonusDialog = false
-                        AshKeyStore.clearPendingPaidFree()
-                        showBonusInstruction = true
-                    },
-                ) {
-                    Text("Получить ещё $paidBonusDays бесплатных дней")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showPaidBonusDialog = false
-                        AshKeyStore.clearPendingPaidFree()
-                    },
-                ) {
-                    Text("Отлично")
-                }
+            onGetMore = {
+                showPaidBonusDialog = false
+                AshKeyStore.clearPendingPaidFree()
+                showBonusInstruction = true
             },
         )
     }
