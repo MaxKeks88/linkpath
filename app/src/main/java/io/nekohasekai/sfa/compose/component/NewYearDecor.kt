@@ -106,7 +106,41 @@ fun NewYearDecorationsOverlay(
     screenWidth: Dp,
     screenHeight: Dp,
     modifier: Modifier = Modifier,
+    emblemSize: Dp = 0.dp,
 ) {
+    // На телефоне (портрет) размеры украшений привязаны к ширине экрана,
+    // как в образце. На Android TV (ландшафт) ширина почти в два раза
+    // больше высоты, поэтому там украшения привязаны к размеру кнопки
+    // питания, иначе шапка и ёлка закрывали бы весь экран.
+    val landscape = screenWidth > screenHeight
+    val emblem = if (emblemSize > 0.dp) {
+        emblemSize
+    } else {
+        minOf(screenWidth * 0.34f, 380.dp, screenHeight * 0.55f).coerceAtLeast(220.dp)
+    }
+
+    val hatWidth = if (landscape) emblem * 0.59f else screenWidth * 0.4855f
+    val hatHeight = hatWidth * (559f / 668f)
+    val hatX = if (landscape) {
+        screenWidth * 0.5f + emblem * 0.10f - hatWidth * 0.5f
+    } else {
+        screenWidth * 0.3394f
+    }
+    val hatY = if (landscape) {
+        screenHeight * 0.38f - emblem * 0.18f - hatHeight * 0.5f
+    } else {
+        screenHeight * 0.2821f
+    }
+
+    val treeWidth = if (landscape) emblem * 0.315f else screenWidth * 0.2580f
+    val treeHeight = treeWidth * (501f / 355f)
+    val treeOffsetX = if (landscape) -(emblem * 0.054f) else screenWidth * -0.0451f
+
+    // Лежачий снег на верхней кромке кнопки «Сообщить о проблеме»:
+    // образец 1138×81, слева 8.6%, снизу 7.3%, ширина 82.7% экрана.
+    val snowWidth = screenWidth * 0.8270f
+    val snowHeight = snowWidth * (81f / 1138f)
+
     Box(modifier = modifier.fillMaxSize()) {
         // Шапка поверх кнопки питания: образец 668×559, x=33.9%, y=28.2%.
         Image(
@@ -114,11 +148,8 @@ fun NewYearDecorationsOverlay(
             contentDescription = null,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset(x = screenWidth * 0.3394f, y = screenHeight * 0.2821f)
-                .size(
-                    width = screenWidth * 0.4855f,
-                    height = screenWidth * 0.4855f * (559f / 668f),
-                ),
+                .offset(x = hatX, y = hatY)
+                .size(width = hatWidth, height = hatHeight),
         )
         // Ёлка в правом нижнем углу: образец 355×501, справа 4.5%, снизу 13.5%.
         Image(
@@ -127,16 +158,11 @@ fun NewYearDecorationsOverlay(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .offset(
-                    x = screenWidth * -0.0451f,
+                    x = treeOffsetX,
                     y = screenHeight * -0.1346f,
                 )
-                .size(
-                    width = screenWidth * 0.2580f,
-                    height = screenWidth * 0.2580f * (501f / 355f),
-                ),
+                .size(width = treeWidth, height = treeHeight),
         )
-        // Лежачий снег на верхней кромке кнопки «Сообщить о проблеме»:
-        // образец 1138×81, слева 8.6%, снизу 7.3%, ширина 82.7% экрана.
         Image(
             painter = painterResource(R.drawable.newyear_snow),
             contentDescription = null,
@@ -146,10 +172,7 @@ fun NewYearDecorationsOverlay(
                     x = screenWidth * 0.0858f,
                     y = screenHeight * -0.0730f,
                 )
-                .size(
-                    width = screenWidth * 0.8270f,
-                    height = screenWidth * 0.8270f * (81f / 1138f),
-                ),
+                .size(width = snowWidth, height = snowHeight),
         )
     }
 }

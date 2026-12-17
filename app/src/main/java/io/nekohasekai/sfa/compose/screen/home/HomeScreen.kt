@@ -642,6 +642,7 @@ fun HomeScreen(
                 screenWidth = maxWidth,
                 screenHeight = maxHeight,
                 modifier = Modifier.fillMaxSize(),
+                emblemSize = emblemSize,
             )
         }
     }

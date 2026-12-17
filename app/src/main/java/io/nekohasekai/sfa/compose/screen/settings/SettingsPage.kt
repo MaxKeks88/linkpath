@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -20,11 +21,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
 import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
@@ -72,6 +75,8 @@ fun SettingsPage(
     }
 
     val scaffoldPadding = LocalScaffoldPadding.current
+    val isTv = BuildConfig.IS_TV
+    val compactWidth = Modifier.widthIn(max = 560.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -80,15 +85,25 @@ fun SettingsPage(
                 top = scaffoldPadding.calculateTopPadding() + 8.dp,
                 bottom = scaffoldPadding.calculateBottomPadding() + 8.dp,
             ),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
             modifier = Modifier
                 .weight(1f)
+                .then(if (isTv) compactWidth else Modifier)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
             content = content,
         )
-        bottomContent?.invoke()
+        if (bottomContent != null) {
+            Column(
+                modifier = Modifier
+                    .then(if (isTv) compactWidth else Modifier)
+                    .fillMaxWidth(),
+            ) {
+                bottomContent()
+            }
+        }
     }
 }
 
