@@ -99,6 +99,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -725,24 +726,55 @@ private fun statusLabel(status: Status): String = when (status) {
 }
 
 /**
- * Бегущая строка во всю ширину: текст входит справа и уходит за левый край.
- * Без фона и рамки — это не кнопка, но нажатие открывает форму отчёта.
+ * Бегущая строка во всю ширину: фразы идут одна за другой без разрывов.
+ * Каждая фраза измеряется и рисуется отдельно через Canvas.drawText:
+ * один общий Text длиной в несколько тысяч dp на Android обрезался, и
+ * часть фраз пропадала (баги 1.18.97–1.18.98).
  */
 @Composable
 private fun SupportTicker(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val text = "Если у вас появились проблемы — сообщите о них. " +
-        "Поддержка LinkPath всегда на связи."
+    val phrases = remember {
+        listOf(
+            "Если у вас появились проблемы — сообщите о них. Поддержка LinkPath всегда на связи.",
+            "VPN не нужно выключать: в режиме «В России» российские сайты и сервисы открываются напрямую.",
+            "Оплатить или продлить подписку можно в «Настройки → Подписка»: СБП, карта или другие способы.",
+            "Подпишитесь на канал @LinkPathNews — в боте можно получить ещё +5 дней.",
+            "Приглашайте друзей: +10 дней вам и +3 дня другу за каждого (до 10 друзей).",
+            "Уезжаете за рубеж? В настройках переключите режим работы на «За границей».",
+        )
+    }
     val style = TextStyle(fontSize = 12.sp, color = TextMuted)
     val lineColor = Teal.copy(alpha = 0.35f)
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val textLayout = remember(text, style, density) {
-        measurer.measure(AnnotatedString(text), style = style)
+    val items = remember(style, density) {
+        buildList {
+            val separator = measurer.measure(
+                AnnotatedString("     •     "),
+                style = style,
+                softWrap = false,
+                maxLines = 1,
+            )
+            phrases.forEach { phrase ->
+                add(
+                    measurer.measure(
+                        AnnotatedString(phrase),
+                        style = style,
+                        softWrap = false,
+                        maxLines = 1,
+                    ),
+                )
+                // Точка с пятью пробелами с каждой стороны, в том числе после
+                // последней фразы — чтобы цикл замыкался без длинного пробела.
+                add(separator)
+            }
+        }
     }
-    val textWidthPx = textLayout.size.width.toFloat()
+    val totalWidthPx = items.sumOf { it.size.width.toLong() }.toFloat().coerceAtLeast(1f)
+    val lineHeight = with(density) { items.maxOf { it.size.height }.toDp() }
 
     BoxWithConstraints(
         modifier = modifier
@@ -768,25 +800,40 @@ private fun SupportTicker(
             .padding(vertical = 10.dp),
     ) {
         val containerWidthPx = with(density) { maxWidth.toPx() }
+        // Скорость постоянная (не зависит от длины текста и ширины экрана).
+        val speedPxPerSec = with(density) { 26.dp.toPx() }
+        // Лента замкнута в кольцо: за цикл сдвигаем ровно на её длину,
+        // и после последней фразы сразу идёт первая через такой же разделитель.
+        val durationMillis = ((totalWidthPx / speedPxPerSec) * 1000f)
+            .toInt()
+            .coerceAtLeast(1000)
         val transition = rememberInfiniteTransition(label = "supportTicker")
-        val shift = transition.animateFloat(
-            initialValue = containerWidthPx,
-            targetValue = -textWidthPx,
+        val scroll = transition.animateFloat(
+            initialValue = 0f,
+            targetValue = totalWidthPx,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 30_000, easing = LinearEasing),
+                animation = tween(durationMillis = durationMillis, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "supportTickerOffset",
         )
-        Text(
-            text = text,
-            style = style,
-            maxLines = 1,
-            softWrap = false,
+        Canvas(
             modifier = Modifier
-                .width(with(density) { textWidthPx.toDp() })
-                .graphicsLayer { translationX = shift.value },
-        )
+                .fillMaxWidth()
+                .height(lineHeight),
+        ) {
+            val offset = scroll.value
+            var start = 0f
+            items.forEach { layout ->
+                val width = layout.size.width.toFloat()
+                var x = start - offset
+                if (x <= -width) x += totalWidthPx
+                if (x < containerWidthPx && x + width > 0f) {
+                    drawText(layout, topLeft = Offset(x, 0f))
+                }
+                start += width
+            }
+        }
     }
 }
 
