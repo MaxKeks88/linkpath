@@ -957,7 +957,6 @@ private fun Emblem(
     val selectedAlpha = if (status == Status.Started) 1f else 0.72f
     val Gold = LocalAshPalette.current.gold
     val Teal = LocalAshPalette.current.accent
-    val Cyan = LocalAshPalette.current.cyan
     val SurfaceVariantTone = LocalAshPalette.current.surfaceVariant
     val BgBottom = LocalAshPalette.current.bgBottom
 
@@ -1140,11 +1139,6 @@ private fun Emblem(
             style = Stroke(width = 2.5.dp.toPx()),
         )
 
-        // Orbits around the core
-        drawOrbit(center, base, t, angle = 18f, aFactor = 0.52f, bFactor = 0.2f, speed = 1.1f, color = Cyan)
-        drawOrbit(center, base, t, angle = -24f, aFactor = 0.46f, bFactor = 0.17f, speed = -1.5f, color = Teal)
-        drawOrbit(center, base, t, angle = 6f, aFactor = 0.38f, bFactor = 0.13f, speed = 2.0f, color = Cyan)
-
         // Power icon
         drawPowerIcon(center, base * 0.16f, glow)
 
@@ -1157,50 +1151,6 @@ private fun Emblem(
                 style = Stroke(width = 3.dp.toPx()),
             )
         }
-    }
-}
-
-private fun DrawScope.drawOrbit(
-    center: Offset,
-    base: Float,
-    t: Float,
-    angle: Float,
-    aFactor: Float,
-    bFactor: Float,
-    speed: Float,
-    color: Color,
-) {
-    val a = base * aFactor
-    val b = base * bFactor
-    val rad = angle * PI.toFloat() / 180f
-
-    rotate(degrees = angle, pivot = center) {
-        drawOval(
-            color = color.copy(alpha = 0.35f),
-            topLeft = Offset(center.x - a, center.y - b),
-            size = Size(a * 2, b * 2),
-            style = Stroke(width = 1.2.dp.toPx()),
-        )
-    }
-
-    for (i in 0 until 2) {
-        val theta = t * speed + i * PI.toFloat()
-        val px = a * cos(theta)
-        val py = b * sin(theta)
-        val x = center.x + px * cos(rad) - py * sin(rad)
-        val y = center.y + px * sin(rad) + py * cos(rad)
-        val dot = Offset(x, y)
-        drawCircle(
-            brush =
-            Brush.radialGradient(
-                colors = listOf(color.copy(alpha = 0.8f), Color.Transparent),
-                center = dot,
-                radius = 9.dp.toPx(),
-            ),
-            radius = 9.dp.toPx(),
-            center = dot,
-        )
-        drawCircle(color = Color.White.copy(alpha = 0.9f), radius = 1.8.dp.toPx(), center = dot)
     }
 }
 
