@@ -26,11 +26,15 @@ object LinkPathHttp {
     private const val CONNECT_TIMEOUT_MS = 4_000
     private const val READ_TIMEOUT_MS = 10_000
 
+    // РФ-мост отвечает быстро даже на мобильных сетях; Cloudflare с российских
+    // операторов часто обрывает ответ на середине (профиль приходит частично),
+    // а 104.21.1.74 и origin могут не открываться вовсе. Профиль обязан
+    // обновиться до старта VPN, иначе останется старый кэш.
     private val ENDPOINTS = listOf(
-        "172.67.128.197" to 443,
-        "104.21.1.74" to 443,
         "185.207.0.155" to 7443,
+        "172.67.128.197" to 443,
         "2.56.125.183" to 443,
+        "104.21.1.74" to 443,
     )
 
     fun get(path: String): String = request(path, null)

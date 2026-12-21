@@ -565,10 +565,10 @@ private fun OverrideOptions.applyPerAppProxy(profileName: String?) {
     }
     val userExcluded = if (perAppEnabled && mode == Settings.PER_APP_PROXY_EXCLUDE) userList else emptySet()
     val autoDirect = if (profileName == Profiles.RU) {
-        val pm = Application.application.packageManager
-        Settings.RU_DIRECT_PACKAGES.filter { pkg ->
-            runCatching { pm.getPackageInfo(pkg, 0) }.isSuccess
-        }.toSet()
+        // Без фильтра через PackageManager: без QUERY_ALL_PACKAGES он пустой
+        // (Android 17), а VPNService сам ловит NameNotFoundException для
+        // отсутствующих пакетов и пропускает их.
+        Settings.RU_DIRECT_PACKAGES
     } else {
         emptySet()
     }

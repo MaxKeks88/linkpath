@@ -2,6 +2,7 @@ package io.nekohasekai.sfa.compose.screen.key
 
 import android.content.Intent
 import android.net.Uri
+import android.util.Base64
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -57,16 +58,38 @@ import kotlinx.coroutines.launch
 private const val SUPPORT_BOT_URL = "https://t.me/LinkPath_Support_bot"
 private const val SUPPORT_BOT_USERNAME = "LinkPath_Support_bot"
 
+private fun compactDevicePayload(payload: String): String {
+    val cut = payload.indexOf('_')
+    if (cut < 0) return payload
+    val prefix = payload.substring(0, cut + 1)
+    if (prefix != "bonus_" && prefix != "cab_") return payload
+    val tail = payload.substring(cut + 1)
+    if (tail.length != 64 ||
+        !tail.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+    ) return payload
+    return runCatching {
+        val bytes = ByteArray(32) { i -> tail.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
+        prefix + Base64.encodeToString(
+            bytes,
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
+        )
+    }.getOrDefault(payload)
+}
+
 /**
  * Открыть бота сразу с payload (/start <payload>).
  *
  * `tg://resolve` заставляет открыть именно Telegram (а не браузер) и
  * гарантированно передаёт параметр — с `https://t.me/...` на телефоне
  * параметр иногда терялся. Если Telegram не установлен — открываем веб-ссылку.
+ *
+ * 64-hex id устройства сжимается до 43 base64url-символов: Telegram принимает
+ * `start` не длиннее 64 символов (`bonus_<id>` иначе не влезает).
  */
 internal fun openSupportBot(context: android.content.Context, payload: String) {
-    val deepLink = Uri.parse("tg://resolve?domain=$SUPPORT_BOT_USERNAME&start=$payload")
-    val webLink = Uri.parse("$SUPPORT_BOT_URL?start=$payload")
+    val safePayload = compactDevicePayload(payload)
+    val deepLink = Uri.parse("tg://resolve?domain=$SUPPORT_BOT_USERNAME&start=$safePayload")
+    val webLink = Uri.parse("$SUPPORT_BOT_URL?start=$safePayload")
     val started = runCatching {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, deepLink)

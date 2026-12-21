@@ -97,7 +97,9 @@ object Settings {
         "ru.mkb.mobilebank",
         "ru.nspk.mirpay",
         // Госуслуги, почта, доставка
+        "ru.gosuslugi.gosuslugi",
         "ru.gosuslugi.android.gosuslugi",
+        "ru.russianpost",
         "com.octopod.russianpost.client.android",
         "com.logistic.sdek",
         "com.gnivts.selfemployed",
@@ -106,7 +108,9 @@ object Settings {
         "com.vkontakte.android",
         "ru.ok.android",
         "ru.mail.mailapp",
+        "ru.mail.cloud",
         // Яндекс
+        "com.yandex.searchapp",
         "ru.yandex.music",
         "ru.yandex.taxi",
         "ru.yandex.yandexmaps",
@@ -122,9 +126,12 @@ object Settings {
         // Операторы связи
         "ru.beeline.services",
         "ru.mts.mymts",
+        "ru.megafon.lk",
         "ru.megafon.mlk",
+        "ru.tele2.mytele2",
         "com.tele2.mobileapp",
         // Стриминг
+        "ru.rutube.app",
         "ru.kinopoisk",
         "ru.ivi.client",
         "ru.okko.android",
@@ -134,6 +141,8 @@ object Settings {
         "to.boosty.android",
         // Авто-ключи и диагностика
         "ru.ikey.express",
+        // Sber ID (как в GYT)
+        "ru.sberbank.sberid",
     )
 
     var autoRedirect by dataStore.boolean(SettingsKey.AUTO_REDIRECT) { false }
