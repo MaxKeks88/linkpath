@@ -129,6 +129,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         val commandServer = CommandServer(this, platformInterface)
         commandServer.start()
         this.commandServer = commandServer
+        ServiceDiagnostics.start()
     }
 
     private var lastProfileName = ""
@@ -387,6 +388,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
                 close()
 //                Seq.destroyRef(refnum)
             }
+            ServiceDiagnostics.stop()
             Libbox.discardPowerReportDraft()
             PowerReportManager.refresh()
             Settings.startedByUser = false
@@ -407,6 +409,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     }
 
     private suspend fun stopAndAlert(type: Alert, message: String? = null) {
+        ServiceDiagnostics.recordServiceError(type, message)
         Settings.startedByUser = false
         Settings.dataStore.flush()
         val pfd = fileDescriptor
@@ -419,6 +422,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
             closeService()
             commandServer.close()
         }
+        ServiceDiagnostics.stop()
         withContext(Dispatchers.Main) {
             if (receiverRegistered) {
                 service.unregisterReceiver(receiver)
@@ -438,6 +442,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     internal fun onStartCommand(): Int {
         if (status.value != Status.Stopped) return Service.START_NOT_STICKY
         status.value = Status.Starting
+        ServiceDiagnostics.beginRun()
         connectStartedAt = SystemClock.elapsedRealtime()
         notification.show(lastProfileName, R.string.status_starting)
 
@@ -474,6 +479,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
     internal fun onBind(): IBinder = binder
 
     internal fun onDestroy() {
+        ServiceDiagnostics.stop()
         idleModeUpdates.cancel()
         idleModeScope.cancel()
         binder.close()

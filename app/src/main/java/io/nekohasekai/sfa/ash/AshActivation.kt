@@ -82,7 +82,7 @@ object AshActivation {
     /** Восстановить подписку устройства после переустановки приложения. */
     suspend fun restoreDevice(context: Context): Outcome {
         val device = AshDevice.id(context)
-        return when (val result = AshKeyApi.deviceInfo(device)) {
+        return when (val result = AshKeyApi.deviceInfo(device, AshKeyStore.deviceId())) {
             is AshKeyApi.Result.Failure -> Outcome.Failed(result.message, result.code)
             is AshKeyApi.Result.Ok -> {
                 val info = result.info
@@ -96,6 +96,9 @@ object AshActivation {
                 when (val installed = installProfiles(context, token)) {
                     is Outcome.Failed -> installed
                     is Outcome.Success -> {
+                        if (info.key.isNotBlank()) {
+                            AshKeyStore.saveKey(info.key)
+                        }
                         if (info.trial) {
                             AshKeyStore.saveTrial(info.expiresAt, info.status)
                         } else {

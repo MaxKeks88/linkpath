@@ -9,14 +9,18 @@ import android.content.Context
 object AshSubscription {
     suspend fun refresh(context: Context): Boolean {
         val device = AshDevice.id(context)
+        val deviceId = AshKeyStore.deviceId()
         val key = AshKeyStore.loadKey()
         val result = if (key != null) {
-            AshKeyApi.status(key, AshKeyStore.deviceId(), device)
+            AshKeyApi.status(key, deviceId, device)
         } else {
-            AshKeyApi.deviceInfo(device)
+            AshKeyApi.deviceInfo(device, deviceId)
         }
         return when (result) {
             is AshKeyApi.Result.Ok -> {
+                if (result.info.key.isNotBlank() && result.info.key != key) {
+                    AshKeyStore.saveKey(result.info.key)
+                }
                 if (result.info.trial) {
                     AshKeyStore.saveTrial(result.info.expiresAt, result.info.status)
                 } else {

@@ -19,14 +19,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.VpnKey
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +45,7 @@ import androidx.navigation.NavController
 import io.nekohasekai.sfa.ash.AshKeyApi
 import io.nekohasekai.sfa.ash.AshKeyStore
 import io.nekohasekai.sfa.ash.AshSubscription
+import io.nekohasekai.sfa.compose.screen.settings.AccessKeyDialog
 import io.nekohasekai.sfa.compose.screen.settings.SettingsCard
 import io.nekohasekai.sfa.compose.screen.settings.SettingsPage
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
@@ -121,18 +120,22 @@ fun MyKeyScreen(navController: NavController) {
     var busy by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var confirmUnbind by remember { mutableStateOf(false) }
     var showKeyDialog by remember { mutableStateOf(false) }
+    var showAccessKey by remember { mutableStateOf(false) }
     var bonusUrl by remember { mutableStateOf("") }
     var bonusDays by remember { mutableIntStateOf(0) }
+    var keyDevicesCount by remember { mutableIntStateOf(1) }
+    var keyMaxDevices by remember { mutableIntStateOf(3) }
 
     fun refreshBonus() {
         scope.launch {
             val device = io.nekohasekai.sfa.ash.AshDevice.id(context)
-            when (val result = AshKeyApi.deviceInfo(device)) {
+            when (val result = AshKeyApi.deviceInfo(device, AshKeyStore.deviceId())) {
                 is AshKeyApi.Result.Ok -> {
                     bonusUrl = result.info.bonusUrl
                     bonusDays = result.info.bonusDays
+                    keyDevicesCount = if (result.info.devicesCount > 0) result.info.devicesCount else 1
+                    keyMaxDevices = if (result.info.maxDevices > 0) result.info.maxDevices else 3
                 }
 
                 is AshKeyApi.Result.Failure -> {
@@ -177,20 +180,6 @@ fun MyKeyScreen(navController: NavController) {
         refreshBonus()
         // Автообновление при каждом входе в «Мой ключ».
         refreshStatus(silent = true)
-    }
-
-    fun unbind() {
-        val current = key ?: return
-        if (busy) return
-        busy = true
-        message = null
-        scope.launch {
-            when (val result = AshKeyApi.unbind(current, AshKeyStore.deviceId())) {
-                is AshKeyApi.Result.Ok -> message = "Привязка сброшена. Активируйте ключ снова."
-                is AshKeyApi.Result.Failure -> message = result.message
-            }
-            busy = false
-        }
     }
 
     SettingsPage(title = "Мой ключ", navController = navController) {
@@ -333,6 +322,23 @@ fun MyKeyScreen(navController: NavController) {
                     }
                 }
 
+                if (key != null) {
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showAccessKey = true },
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.7f)),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Icon(Icons.Outlined.VpnKey, contentDescription = null, tint = palette.accent)
+                        Spacer(Modifier.size(8.dp))
+                        Text(
+                            "Посмотреть ключ",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(10.dp))
 
                 OutlinedButton(
@@ -362,55 +368,18 @@ fun MyKeyScreen(navController: NavController) {
                 ) {
                     Text("Ввести другой ключ", color = palette.textMuted)
                 }
-
-                Spacer(Modifier.height(10.dp))
-
-                OutlinedButton(
-                    onClick = { confirmUnbind = true },
-                    enabled = key != null && !busy,
-                    border = BorderStroke(1.dp, palette.outline),
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Text("Сбросить привязку устройства", color = palette.textMuted)
-                }
             }
         }
 
         Spacer(Modifier.height(8.dp))
 
         Text(
-            text = "Привязка нужна, чтобы ключом не пользовались с нескольких устройств " +
-                "одновременно. После переустановки приложения сбросьте привязку и " +
-                "активируйте ключ заново.",
+            text = "Ключ можно активировать до 3 устройств — срок и трафик общие. " +
+                "Отвязать это устройство можно кнопкой «Отвязать» на карточке статуса " +
+                "в «Настройках».",
             color = palette.textMuted,
             fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 22.dp),
-        )
-    }
-
-    if (confirmUnbind) {
-        AlertDialog(
-            onDismissRequest = { confirmUnbind = false },
-            title = { Text("Сбросить привязку?") },
-            text = {
-                Text(
-                    "Ключ перестанет быть привязан к этому устройству. " +
-                        "Чтобы снова подключиться, введите ключ заново.",
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmUnbind = false
-                        unbind()
-                    },
-                ) {
-                    Text("Сбросить")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmUnbind = false }) { Text("Отмена") }
-            },
         )
     }
 
@@ -448,6 +417,16 @@ fun MyKeyScreen(navController: NavController) {
                 )
             }
         }
+    }
+
+    val keyForDialog = key
+    if (showAccessKey && keyForDialog != null) {
+        AccessKeyDialog(
+            key = keyForDialog,
+            devicesCount = keyDevicesCount,
+            maxDevices = keyMaxDevices,
+            onDismiss = { showAccessKey = false },
+        )
     }
 }
 

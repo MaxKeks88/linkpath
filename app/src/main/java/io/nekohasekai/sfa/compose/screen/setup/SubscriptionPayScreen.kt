@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.ash.AshActivation
 import io.nekohasekai.sfa.ash.AshDevice
@@ -84,6 +86,8 @@ fun SubscriptionPayScreen(
     embedded: Boolean = false,
     /** Онбординг: компактная сетка тарифов 2×2 и жёлтая кнопка пробного периода. */
     onboarding: Boolean = false,
+    /** Компактный вид для экрана «Подписка»: сетка тарифов 2×2 и меньше отступов. */
+    compact: Boolean = false,
     trialButton: (@Composable () -> Unit)? = null,
     /** В онбординге — кнопка «Ввести ключ» под кнопкой пробного периода. */
     onEnterKey: (() -> Unit)? = null,
@@ -94,6 +98,7 @@ fun SubscriptionPayScreen(
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val isTv = BuildConfig.IS_TV
+    val compactLayout = onboarding || compact
 
     var selected by remember { mutableIntStateOf(12) }
     var payMethod by remember { mutableStateOf("sbp") }
@@ -105,6 +110,11 @@ fun SubscriptionPayScreen(
     var paid by remember { mutableStateOf(false) }
     var receiptUrl by remember { mutableStateOf("") }
     var showReceiptDialog by remember { mutableStateOf(false) }
+    var resumeTick by remember { mutableIntStateOf(0) }
+
+    // При возврате из браузера (в т. ч. по кнопке «Вернуться в приложение»
+    // после оплаты) сразу проверяем статус платежа, не дожидаясь 3 с.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
 
     fun pay() {
         if (busy) return
@@ -113,9 +123,10 @@ fun SubscriptionPayScreen(
         status = "Создаём оплату…"
         scope.launch {
             val device = AshDevice.id(context)
+            val deviceId = AshKeyStore.deviceId()
             val method = payMethod
             val result = withContext(Dispatchers.IO) {
-                runCatching { AshKeyApi.createPayment(selected, device, method) }.getOrNull()
+                runCatching { AshKeyApi.createPayment(selected, device, method, deviceId) }.getOrNull()
             } ?: AshKeyApi.PayResult.Failure("network", "Нет связи. Проверьте интернет.")
             busy = false
             when (result) {
@@ -136,11 +147,10 @@ fun SubscriptionPayScreen(
         }
     }
 
-    LaunchedEffect(paymentId) {
+    LaunchedEffect(paymentId, resumeTick) {
         if (paymentId.isBlank()) return@LaunchedEffect
         var attempts = 0
         while (attempts < 200) {
-            delay(3000)
             attempts++
             val check = withContext(Dispatchers.IO) {
                 runCatching { AshKeyApi.checkPayment(paymentId) }.getOrNull()
@@ -158,6 +168,9 @@ fun SubscriptionPayScreen(
                     if (applied is AshActivation.Outcome.Success) {
                         paid = true
                         receiptUrl = check.receiptUrl
+                        if (check.key.isNotBlank()) {
+                            AshKeyStore.saveKey(check.key)
+                        }
                         if (check.trialBonusDays > 0) {
                             AshKeyStore.setPendingPaidFree(
                                 paidDays = check.paidDays,
@@ -184,6 +197,7 @@ fun SubscriptionPayScreen(
                     status = "Ждём оплату… (проверено ${attempts})"
                 }
             }
+            delay(3000)
         }
         status = "Оплата не поступила. Нажмите «Проверить оплату» или попробуйте снова."
     }
@@ -196,7 +210,7 @@ fun SubscriptionPayScreen(
             .background(Brush.verticalGradient(listOf(palette.bgTop, palette.bgMid, palette.bgBottom)))
     }
     val columnModifier = if (embedded) {
-        Modifier.fillMaxWidth().padding(vertical = 6.dp)
+        Modifier.fillMaxWidth().padding(vertical = if (compact) 2.dp else 6.dp)
     } else {
         Modifier
             .widthIn(max = if (isTv) 520.dp else 560.dp)
@@ -261,28 +275,28 @@ fun SubscriptionPayScreen(
                 Text(
                     text = "Тарифы и оплата",
                     color = palette.textPrimary,
-                    fontSize = if (onboarding) {
-                        if (isTv) 20.sp else 23.sp
+                    fontSize = if (compactLayout) {
+                        if (isTv) 20.sp else 21.sp
                     } else {
                         if (isTv) 21.sp else 24.sp
                     },
                     fontWeight = FontWeight.Black,
                     letterSpacing = 1.sp,
                 )
-                Spacer(Modifier.height(if (onboarding) 4.dp else 6.dp))
+                Spacer(Modifier.height(if (compactLayout) 4.dp else 6.dp))
                 Text(
                     text = "Оплата через СБП, картой или другими способами на странице ЮKassa. Подписка активируется автоматически.",
                     color = palette.textMuted,
-                    fontSize = if (onboarding) 12.sp else 13.sp,
-                    lineHeight = if (onboarding) 16.sp else 18.sp,
+                    fontSize = if (compactLayout) 12.sp else 13.sp,
+                    lineHeight = if (compactLayout) 16.sp else 18.sp,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(if (onboarding) 10.dp else 14.dp))
+                Spacer(Modifier.height(if (onboarding) 10.dp else if (compact) 8.dp else 14.dp))
 
-                if (onboarding) {
+                if (compactLayout) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(if (isTv) 6.dp else 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else if (isTv) 6.dp else 8.dp),
                     ) {
                         PAY_TARIFFS.chunked(2).forEach { pair ->
                             Row(
@@ -293,7 +307,7 @@ fun SubscriptionPayScreen(
                                     val active = months == selected
                                     OutlinedButton(
                                         onClick = { if (paymentId.isBlank()) selected = months },
-                                        modifier = Modifier.weight(1f).height(if (isTv) 44.dp else 48.dp),
+                                        modifier = Modifier.weight(1f).height(if (compact) 44.dp else if (isTv) 44.dp else 48.dp),
                                         shape = RoundedCornerShape(14.dp),
                                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                             horizontal = 6.dp,
@@ -375,14 +389,14 @@ fun SubscriptionPayScreen(
                     }
                 }
 
-                Spacer(Modifier.height(if (onboarding) 6.dp else 6.dp))
+                Spacer(Modifier.height(if (compactLayout) 4.dp else 6.dp))
                 Text(
                     text = "Способ оплаты",
                     color = palette.textMuted,
                     fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(Modifier.height(if (onboarding) 4.dp else 6.dp))
+                Spacer(Modifier.height(if (compactLayout) 4.dp else 6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -392,7 +406,7 @@ fun SubscriptionPayScreen(
                         OutlinedButton(
                             onClick = { if (paymentId.isBlank()) payMethod = key },
                             enabled = paymentId.isBlank(),
-                            modifier = Modifier.weight(1f).height(if (onboarding) 40.dp else 44.dp),
+                            modifier = Modifier.weight(1f).height(if (compactLayout) 40.dp else 44.dp),
                             shape = RoundedCornerShape(14.dp),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp),
                             border = BorderStroke(
@@ -414,11 +428,11 @@ fun SubscriptionPayScreen(
                     }
                 }
 
-                Spacer(Modifier.height(if (onboarding) 8.dp else 10.dp))
+                Spacer(Modifier.height(if (compactLayout) 6.dp else 10.dp))
                 Button(
                     onClick = { pay() },
                     enabled = !busy && paymentId.isBlank(),
-                    modifier = Modifier.fillMaxWidth().height(if (onboarding) 50.dp else 56.dp),
+                    modifier = Modifier.fillMaxWidth().height(if (compactLayout) 50.dp else 56.dp),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.accent,
@@ -432,7 +446,7 @@ fun SubscriptionPayScreen(
                     Text(
                         text = if (busy) "Создаём оплату…" else "Оплатить ${PAY_TARIFFS.first { it.first == selected }.second} ₽",
                         fontWeight = FontWeight.Bold,
-                        fontSize = if (onboarding) 15.sp else 16.sp,
+                        fontSize = if (compactLayout) 15.sp else 16.sp,
                     )
                 }
 

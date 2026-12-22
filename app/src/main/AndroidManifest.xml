@@ -62,6 +62,34 @@
         </activity>
 
         <activity
+            android:name=".compose.PayReturnActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="https" />
+                <data android:host="linkpath.ru" />
+                <data android:pathPrefix="/app/" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="linkpath" />
+                <data android:host="pay-done" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".compose.MainActivity"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"

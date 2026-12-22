@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.CreditCard
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material3.Button
@@ -84,6 +85,8 @@ fun KeyOnboardingScreen(
     /** Вызывается, если подставили ссылку-подписку: профили есть, дни не добавлены. */
     onLinked: (() -> Unit)? = null,
     showTrial: Boolean = false,
+    /** Кнопка «Продлить подписку» сверху экрана ввода ключа (прямые платежи). */
+    onSubscribe: (() -> Unit)? = null,
     /** Кнопка «Назад» сверху (из онбординга — обратно на экран «Подписка»). */
     onBack: (() -> Unit)? = null,
 ) {
@@ -137,7 +140,11 @@ fun KeyOnboardingScreen(
                     is AshActivation.Outcome.Failed ->
                         error = if (outcome.code == "trial_used") {
                             "Пробный период на этом устройстве уже использован. " +
-                                "Введите ключ доступа."
+                                if (onSubscribe != null) {
+                                    "Нажмите «Продлить подписку» или введите ключ доступа."
+                                } else {
+                                    "Введите ключ доступа."
+                                }
                         } else {
                             outcome.message
                         }
@@ -521,6 +528,30 @@ fun KeyOnboardingScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                         }
+                    }
+                }
+
+                if (onSubscribe != null && foundKey == null && foundLink == null) {
+                    Spacer(Modifier.height(10.dp))
+
+                    OutlinedButton(
+                        onClick = onSubscribe,
+                        enabled = !busy,
+                        border = BorderStroke(1.dp, palette.gold.copy(alpha = 0.85f)),
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.CreditCard,
+                            contentDescription = null,
+                            tint = palette.gold,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        Text(
+                            "Продлить подписку",
+                            color = palette.gold,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
             } else {

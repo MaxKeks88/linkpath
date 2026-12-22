@@ -45,6 +45,7 @@ import androidx.core.content.FileProvider
 import io.nekohasekai.libbox.LogEntry
 import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.ash.AshSupport
+import io.nekohasekai.sfa.bg.ServiceDiagnostics
 import io.nekohasekai.sfa.bg.ServiceNotification
 import io.nekohasekai.sfa.constant.Status
 import io.nekohasekai.sfa.database.Settings
@@ -273,14 +274,14 @@ private suspend fun collectProblemReport(
     status: Status,
     profileName: String?,
 ): ReportData = withContext(Dispatchers.IO) {
-    val entries = CopyOnWriteArrayList<LogEntry>()
+    val entries = CopyOnWriteArrayList<ServiceDiagnostics.Line>()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val client = CommandClient(
         scope = scope,
         connectionType = CommandClient.ConnectionType.Log,
         handler = object : CommandClient.Handler {
             override fun appendLogs(message: List<LogEntry>) {
-                entries.addAll(message)
+                message.forEach { entries.add(ServiceDiagnostics.Line(it.level, it.message)) }
             }
         },
     )
@@ -294,14 +295,40 @@ private suspend fun collectProblemReport(
         delay(250)
         scope.cancel()
     }
-    buildReport(context, status, profileName, entries.toList())
+    val logs = mergeLogs(ServiceDiagnostics.snapshot(), entries.toList())
+    buildReport(context, status, profileName, logs)
+}
+
+/** Буфер службы уже содержит живой хвост; склеиваем без дубля на стыке. */
+private fun mergeLogs(
+    buffered: List<ServiceDiagnostics.Line>,
+    live: List<ServiceDiagnostics.Line>,
+): List<ServiceDiagnostics.Line> {
+    if (live.isEmpty()) return buffered
+    if (buffered.isEmpty()) return live
+    val maxOverlap = minOf(buffered.size, live.size)
+    var overlap = 0
+    for (k in maxOverlap downTo 1) {
+        var matches = true
+        for (i in 0 until k) {
+            if (!buffered[buffered.size - k + i].sameAs(live[i])) {
+                matches = false
+                break
+            }
+        }
+        if (matches) {
+            overlap = k
+            break
+        }
+    }
+    return if (overlap > 0) buffered + live.drop(overlap) else buffered + live
 }
 
 private fun buildReport(
     context: Context,
     status: Status,
     profileName: String?,
-    logs: List<LogEntry>,
+    logs: List<ServiceDiagnostics.Line>,
 ): ReportData {
     val time = SimpleDateFormat("dd.MM.yyyy HH:mm:ss", Locale.getDefault()).format(Date())
     val mode = profileName ?: "не выбран"
@@ -318,12 +345,13 @@ private fun buildReport(
         true
     }
     val notifications = ServiceNotification.checkPermission()
-    val network = networkLabel(context)
+    val network = networkLabel(context, status)
     val perApp = if (Settings.perAppProxyEnabled) "да" else "нет"
 
     val version = "LinkPath ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
     val device = "${Build.MANUFACTURER} ${Build.MODEL}"
     val android = "${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
+    val serviceError = ServiceDiagnostics.errorText()
 
     val header = buildString {
         appendLine("/report")
@@ -340,8 +368,8 @@ private fun buildReport(
         appendLine("Раздельный VPN: $perApp")
     }
 
-    val logText = logs.takeLast(MAX_LOG_LINES).joinToString("\n") { entry ->
-        val level = when (entry.level) {
+    val formattedLogs = logs.takeLast(MAX_LOG_LINES).joinToString("\n") { line ->
+        val level = when (line.level) {
             0 -> "PANIC"
             2 -> "ERROR"
             3 -> "WARN"
@@ -350,19 +378,26 @@ private fun buildReport(
             6 -> "TRACE"
             else -> "LOG"
         }
-        val message = entry.message
+        val message = line.message
             .replace(Regex("\u001B\\[[;\\d]*m"), "")
             .trimEnd()
         "  $level $message"
-    }.ifBlank {
-        "Логи sing-box недоступны (сервис не запущен или ещё поднимается)."
     }
-
-    val available = (MAX_REPORT_CHARS - header.length - 32).coerceAtLeast(500)
-    val trimmedLogs = if (logText.length > available) {
-        logText.takeLast(available)
+    val errorPrefix = if (!serviceError.isNullOrBlank()) {
+        "Ошибка службы: $serviceError\n"
     } else {
-        logText
+        ""
+    }
+    val logBody = if (formattedLogs.isNotBlank()) {
+        formattedLogs
+    } else {
+        "Логи sing-box недоступны (сервис не запущен или не сохранил лог)."
+    }
+    val available = (MAX_REPORT_CHARS - header.length - 32 - errorPrefix.length).coerceAtLeast(500)
+    val trimmedLogs = errorPrefix + if (logBody.length > available) {
+        logBody.takeLast(available)
+    } else {
+        logBody
     }
 
     val text = buildString {
@@ -383,13 +418,14 @@ private fun buildReport(
     )
 }
 
-private fun networkLabel(context: Context): String {
+private fun networkLabel(context: Context, status: Status): String {
     return runCatching {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = cm.activeNetwork ?: return@runCatching "нет сети"
         val caps = cm.getNetworkCapabilities(network) ?: return@runCatching "нет данных"
         when {
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "VPN"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ->
+                if (status == Status.Stopped) "VPN (другой)" else "VPN"
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> {
                 val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager

@@ -29,6 +29,7 @@ import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.ash.AshActivation
 import io.nekohasekai.sfa.ash.AshDevice
 import io.nekohasekai.sfa.ash.AshKeyApi
+import io.nekohasekai.sfa.ash.AshKeyStore
 import io.nekohasekai.sfa.compose.theme.LocalAshPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,7 +59,9 @@ fun OnboardingPayScreen(
         val config = runCatching { withContext(Dispatchers.IO) { AshKeyApi.trialConfig() } }.getOrNull()
         if (config?.enabled == true) trialDays = config.days.coerceAtLeast(1)
         val device = runCatching {
-            withContext(Dispatchers.IO) { AshKeyApi.deviceInfo(AshDevice.id(context)) }
+            withContext(Dispatchers.IO) {
+                AshKeyApi.deviceInfo(AshDevice.id(context), AshKeyStore.deviceId())
+            }
         }.getOrNull()
         hasSubscription = device is AshKeyApi.Result.Ok && device.info.daysLeft > 0
     }

@@ -117,6 +117,7 @@ import io.nekohasekai.sfa.compose.component.UpdateAvailableDialog
 import io.nekohasekai.sfa.compose.component.UptimeText
 import io.nekohasekai.sfa.compose.model.Connection
 import io.nekohasekai.sfa.compose.navigation.NavHost
+import io.nekohasekai.sfa.compose.component.KeyGuideDialog
 import io.nekohasekai.sfa.compose.navigation.NewProfileArgs
 import io.nekohasekai.sfa.compose.navigation.ProfileRoutes
 import io.nekohasekai.sfa.compose.navigation.Screen
@@ -144,6 +145,7 @@ import io.nekohasekai.sfa.compose.topbar.TopBarController
 import io.nekohasekai.sfa.compose.topbar.TopBarEntry
 import io.nekohasekai.sfa.ash.AshKeyStore
 import io.nekohasekai.sfa.compose.screen.key.KeyOnboardingScreen
+import io.nekohasekai.sfa.compose.screen.setup.SubscriptionPayScreen
 import io.nekohasekai.sfa.constant.Action
 import io.nekohasekai.sfa.constant.Alert
 import io.nekohasekai.sfa.constant.ServiceMode
@@ -789,7 +791,12 @@ class MainActivity :
 
         // Первый запуск без ключа и без профилей: показываем экран ввода ключа.
         var needsKeySetup by remember { mutableStateOf(false) }
+        var showKeySetupPay by remember { mutableStateOf(false) }
         var showPermissionPrompt by remember { mutableStateOf(false) }
+        val keyGuidePrefs = remember {
+            getSharedPreferences("linkpath_update_guide", android.content.Context.MODE_PRIVATE)
+        }
+        var showKeyGuide by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             val hasKey = AshKeyStore.loadKey() != null
             val hasProfiles = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -801,6 +808,21 @@ class MainActivity :
             ) {
                 showPermissionPrompt = true
             }
+            if (!pendingStartVpn && !needsKeySetup && hasKey && hasProfiles &&
+                !keyGuidePrefs.getBoolean("key_guide_shown_v2", false)
+            ) {
+                delay(700)
+                showKeyGuide = true
+            }
+        }
+
+        if (showKeyGuide) {
+            KeyGuideDialog(
+                onDismiss = {
+                    keyGuidePrefs.edit().putBoolean("key_guide_shown_v2", true).apply()
+                    showKeyGuide = false
+                },
+            )
         }
 
         LaunchedEffect(currentServiceStatus) {
@@ -1244,11 +1266,23 @@ class MainActivity :
                     }
 
                     if (needsKeySetup) {
-                        KeyOnboardingScreen(
-                            onActivated = { needsKeySetup = false },
-                            modifier = Modifier.fillMaxSize(),
-                            showTrial = true,
-                        )
+                        if (showKeySetupPay) {
+                            SubscriptionPayScreen(
+                                onPaid = {
+                                    showKeySetupPay = false
+                                    needsKeySetup = false
+                                },
+                                onBack = { showKeySetupPay = false },
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            KeyOnboardingScreen(
+                                onActivated = { needsKeySetup = false },
+                                onSubscribe = { showKeySetupPay = true },
+                                modifier = Modifier.fillMaxSize(),
+                                showTrial = true,
+                            )
+                        }
                     }
 
                     if (showPermissionPrompt) {

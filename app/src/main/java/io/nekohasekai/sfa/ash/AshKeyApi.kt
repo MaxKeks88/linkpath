@@ -20,6 +20,9 @@ object AshKeyApi {
         val bonusDays: Int = 0,
         val bonusUrl: String = "",
         val trialBonusDays: Int = 0,
+        val key: String = "",
+        val devicesCount: Int = 0,
+        val maxDevices: Int = 3,
     )
 
     /** Настройки пробного периода с сервера. */
@@ -78,6 +81,7 @@ object AshKeyApi {
             val receiptUrl: String = "",
             val paidDays: Int = 0,
             val trialBonusDays: Int = 0,
+            val key: String = "",
         ) : PayResult
 
         data class Waiting(val paymentId: String) : PayResult
@@ -91,11 +95,13 @@ object AshKeyApi {
         months: Int,
         device: String,
         method: String = "",
+        deviceId: String? = null,
     ): PayResult = withContext(Dispatchers.IO) {
         val payload = JSONObject().apply {
             put("months", months)
             put("device", device)
             if (method.isNotBlank()) put("method", method)
+            if (!deviceId.isNullOrBlank()) put("device_id", deviceId)
         }.toString()
         val text = try {
             LinkPathHttp.post("$BASE_PATH/pay/app", payload)
@@ -144,6 +150,7 @@ object AshKeyApi {
                 receiptUrl = json.optString("receipt_url", ""),
                 paidDays = json.optInt("paid_days", 0),
                 trialBonusDays = json.optInt("trial_bonus_days", 0),
+                key = json.optString("key", ""),
             )
             "canceled" -> PayResult.Cancelled(paymentId)
             else -> PayResult.Waiting(paymentId)
@@ -168,15 +175,19 @@ object AshKeyApi {
         device: String? = null,
     ): Result = call("/status", key, deviceId, device)
 
-    suspend fun unbind(key: String, deviceId: String): Result =
-        call("/unbind", key, deviceId, null)
+    suspend fun unbind(key: String, deviceId: String, device: String? = null): Result =
+        call("/unbind", key, deviceId, device)
+
+    /** Отвязать устройство без ключа (подписка оплачена/взят триал в приложении). */
+    suspend fun unbindDevice(device: String, deviceId: String? = null): Result =
+        call("/unbind", null, deviceId, device)
 
     suspend fun trial(deviceId: String): Result =
         call("/trial", null, deviceId, null)
 
     /** Подписка, привязанная к устройству (восстановление после переустановки). */
-    suspend fun deviceInfo(device: String): Result =
-        call("/device", null, null, device)
+    suspend fun deviceInfo(device: String, deviceId: String? = null): Result =
+        call("/device", null, deviceId, device)
 
     suspend fun trialConfig(): TrialConfig? = withContext(Dispatchers.IO) {
         val text = runCatching { LinkPathHttp.get("$BASE_PATH/health") }.getOrNull()
@@ -227,6 +238,9 @@ object AshKeyApi {
                     bonusDays = json.optInt("bonus_days", 0),
                     bonusUrl = json.optString("bonus_url", ""),
                     trialBonusDays = json.optInt("trial_bonus_days", 0),
+                    key = json.optString("key", ""),
+                    devicesCount = json.optInt("devices_count", 0),
+                    maxDevices = json.optInt("max_devices", 3),
                 ),
             )
         }
