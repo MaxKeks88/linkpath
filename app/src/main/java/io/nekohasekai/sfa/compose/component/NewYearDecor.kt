@@ -10,13 +10,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -101,13 +106,21 @@ fun SnowfallOverlay(modifier: Modifier = Modifier) {
  * Три растровых украшения из образца (шапка, ёлка, лежачий снег на кнопке),
  * расставленные по координатам образца относительно размеров экрана.
  */
+private const val HAT_WIDTH_TO_EMBLEM = 0.5921f
+private const val HAT_X_TO_EMBLEM = 0.3041f
+private const val HAT_Y_TO_EMBLEM = 0.10f
+
 @Composable
 fun NewYearDecorationsOverlay(
     screenWidth: Dp,
     screenHeight: Dp,
     modifier: Modifier = Modifier,
     emblemSize: Dp = 0.dp,
+    emblemBounds: Rect? = null,
 ) {
+    var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
+    val density = LocalDensity.current
+
     // На телефоне (портрет) размеры украшений привязаны к ширине экрана,
     // как в образце. На Android TV (ландшафт) ширина почти в два раза
     // больше высоты, поэтому там украшения привязаны к размеру кнопки
@@ -119,17 +132,38 @@ fun NewYearDecorationsOverlay(
         minOf(screenWidth * 0.34f, 380.dp, screenHeight * 0.55f).coerceAtLeast(220.dp)
     }
 
-    val hatWidth = if (landscape) emblem * 0.59f else screenWidth * 0.4855f
-    val hatHeight = hatWidth * (559f / 668f)
-    val hatX = if (landscape) {
-        screenWidth * 0.5f + emblem * 0.10f - hatWidth * 0.5f
+    // Шапка привязана к реальным границам кнопки питания, измеренным в
+    // HomeScreen: при появлении плашек обновления/подписки и на разных
+    // экранах кнопка сдвигается, а шапка остаётся на ней. Пропорции взяты
+    // из исходного образца (эмблема 82% ширины экрана).
+    val hatAnchor = emblemBounds?.takeIf { it.width > 0f && it.height > 0f }
+    val hatWidth: Dp
+    val hatHeight: Dp
+    val hatX: Dp
+    val hatY: Dp
+    if (hatAnchor != null) {
+        val left = hatAnchor.left - overlayOrigin.x
+        val top = hatAnchor.top - overlayOrigin.y
+        val widthPx = hatAnchor.width * HAT_WIDTH_TO_EMBLEM
+        val heightPx = widthPx * (559f / 668f)
+        hatWidth = with(density) { widthPx.toDp() }
+        hatHeight = with(density) { heightPx.toDp() }
+        hatX = with(density) { (left + hatAnchor.width * HAT_X_TO_EMBLEM).toDp() }
+        hatY = with(density) { (top + hatAnchor.height * HAT_Y_TO_EMBLEM).toDp() }
     } else {
-        screenWidth * 0.3394f
-    }
-    val hatY = if (landscape) {
-        screenHeight * 0.38f - emblem * 0.18f - hatHeight * 0.5f
-    } else {
-        screenHeight * 0.2821f
+        val fallbackWidth = if (landscape) emblem * 0.59f else screenWidth * 0.4855f
+        hatWidth = fallbackWidth
+        hatHeight = fallbackWidth * (559f / 668f)
+        hatX = if (landscape) {
+            screenWidth * 0.5f + emblem * 0.10f - fallbackWidth * 0.5f
+        } else {
+            screenWidth * 0.3394f
+        }
+        hatY = if (landscape) {
+            screenHeight * 0.38f - emblem * 0.18f - hatHeight * 0.5f
+        } else {
+            screenHeight * 0.2821f
+        }
     }
 
     val treeWidth = if (landscape) emblem * 0.315f else screenWidth * 0.2580f
@@ -141,7 +175,11 @@ fun NewYearDecorationsOverlay(
     val snowWidth = screenWidth * 0.8270f
     val snowHeight = snowWidth * (81f / 1138f)
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { overlayOrigin = it.positionInRoot() },
+    ) {
         // Шапка поверх кнопки питания: образец 668×559, x=33.9%, y=28.2%.
         Image(
             painter = painterResource(R.drawable.newyear_hat),

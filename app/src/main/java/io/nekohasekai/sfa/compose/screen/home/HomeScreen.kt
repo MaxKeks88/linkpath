@@ -79,6 +79,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -92,6 +93,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -221,6 +224,7 @@ fun HomeScreen(
     var showBonusInstruction by remember { mutableStateOf(false) }
     var paidBonusPaidDays by remember { mutableStateOf(30) }
     var paidBonusDays by remember { mutableStateOf(5) }
+    var emblemBounds by remember { mutableStateOf<Rect?>(null) }
 
     val refreshSubscription: () -> Unit = {
         val state = AshSubscriptionReminder.current()
@@ -485,6 +489,9 @@ fun HomeScreen(
                     status = serviceStatus,
                     onClick = toggleService,
                     requestFocus = isTv,
+                    modifier = Modifier.onGloballyPositioned {
+                        emblemBounds = it.boundsInRoot()
+                    },
                 )
 
                 Spacer(Modifier.height(14.dp))
@@ -643,6 +650,7 @@ fun HomeScreen(
                 screenHeight = maxHeight,
                 modifier = Modifier.fillMaxSize(),
                 emblemSize = emblemSize,
+                emblemBounds = emblemBounds,
             )
         }
     }
@@ -987,6 +995,7 @@ private fun Emblem(
     status: Status,
     onClick: () -> Unit,
     requestFocus: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
@@ -1010,7 +1019,7 @@ private fun Emblem(
 
     Canvas(
         modifier =
-        Modifier
+        modifier
             .size(size)
             .focusRequester(focusRequester)
             .onFocusChanged { focused = it.isFocused }
