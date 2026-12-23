@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Обновление LinkPath</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 18px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #1b4d44 0%, #0c2622 52%, #061512 100%);
+    color: #f2f7f5;
+  }
+  .card {
+    width: 100%;
+    max-width: 430px;
+    padding: 30px 24px 26px;
+    border-radius: 24px;
+    background: rgba(11, 33, 29, 0.92);
+    border: 1px solid rgba(154, 242, 226, 0.25);
+    box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+    text-align: center;
+  }
+  .mark {
+    width: 68px;
+    height: 68px;
+    margin: 0 auto 18px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    font-weight: 700;
+    color: #0b211d;
+    background: linear-gradient(145deg, #b8f6e8, #67cdb9);
+  }
+  h1 { margin: 0 0 14px; font-size: 25px; line-height: 1.2; }
+  .apology { margin: 0 0 10px; font-size: 17px; font-weight: 600; color: #f6d77f; }
+  .text { margin: 0 0 24px; font-size: 15px; line-height: 1.5; color: #c6dcd7; }
+  .btn {
+    display: block;
+    width: 100%;
+    padding: 16px 18px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #8ce9d8, #56c3b0);
+    color: #08201c;
+    font-size: 17px;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 10px 24px rgba(86, 195, 176, 0.28);
+  }
+  .btn:active { transform: scale(0.985); }
+  .hint { margin: 16px 0 0; font-size: 12.5px; line-height: 1.5; color: #8fa9a3; }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="mark">L</div>
+  <h1>Обновление LinkPath</h1>
+  <p class="apology">Приносим извинения за неудобства.</p>
+  <p class="text">Произошёл сбой в системе, поэтому обновиться нужно вручную. Скачайте и установите приложение ниже.</p>
+  <a id="download" class="btn" href="https://github.com/MaxKeks88/linkpath/releases/download/v1.18.127/LinkPath-1.18.127-universal.apk" download>Скачать и установить</a>
+  <p class="hint">Если загрузка не началась автоматически, нажмите кнопку выше. После скачивания откройте APK и нажмите «Установить».</p>
+</main>
+<script>
+  (function () {
+    var link = document.getElementById('download');
+    var url = link.href;
+    window.setTimeout(function () {
+      try {
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'LinkPath-1.18.127-universal.apk';
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        window.setTimeout(function () { a.remove(); }, 1200);
+      } catch (e) {}
+    }, 450);
+  })();
+</script>
+</body>
+</html>
