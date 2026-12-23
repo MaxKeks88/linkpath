@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Обновление LinkPath</title>
+<title>Обновление LinkPath 1.18.129</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -20,18 +20,18 @@
   }
   .card {
     width: 100%;
-    max-width: 430px;
-    padding: 30px 24px 26px;
+    max-width: 460px;
+    padding: 28px 24px 24px;
     border-radius: 24px;
     background: rgba(11, 33, 29, 0.92);
     border: 1px solid rgba(154, 242, 226, 0.25);
     box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
-    text-align: center;
   }
+  .head { text-align: center; }
   .mark {
     width: 68px;
     height: 68px;
-    margin: 0 auto 18px;
+    margin: 0 auto 16px;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -41,9 +41,11 @@
     color: #0b211d;
     background: linear-gradient(145deg, #b8f6e8, #67cdb9);
   }
-  h1 { margin: 0 0 14px; font-size: 25px; line-height: 1.2; }
-  .apology { margin: 0 0 10px; font-size: 17px; font-weight: 600; color: #f6d77f; }
-  .text { margin: 0 0 24px; font-size: 15px; line-height: 1.5; color: #c6dcd7; }
+  h1 { margin: 0 0 6px; font-size: 25px; line-height: 1.2; }
+  .version { margin: 0 0 20px; font-size: 15px; color: #f6d77f; font-weight: 600; }
+  h2 { margin: 0 0 12px; font-size: 17px; }
+  ul { margin: 0 0 22px; padding-left: 20px; }
+  li { margin: 0 0 8px; font-size: 14.5px; line-height: 1.45; color: #c6dcd7; }
   .btn {
     display: block;
     width: 100%;
@@ -51,40 +53,35 @@
     border-radius: 16px;
     background: linear-gradient(135deg, #8ce9d8, #56c3b0);
     color: #08201c;
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 800;
+    text-align: center;
     text-decoration: none;
     box-shadow: 0 10px 24px rgba(86, 195, 176, 0.28);
   }
   .btn:active { transform: scale(0.985); }
-  .hint { margin: 16px 0 0; font-size: 12.5px; line-height: 1.5; color: #8fa9a3; }
+  .hint { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; color: #8fa9a3; text-align: center; }
 </style>
 </head>
 <body>
 <main class="card">
-  <div class="mark">L</div>
-  <h1>Обновление LinkPath</h1>
-  <p class="apology">Приносим извинения за неудобства.</p>
-  <p class="text">Произошёл сбой в системе, поэтому обновиться нужно вручную. Скачайте и установите приложение ниже.</p>
-  <a id="download" class="btn" href="https://github.com/MaxKeks88/linkpath/releases/download/v1.18.128/LinkPath-1.18.128-universal.apk" download>Скачать и установить</a>
-  <p class="hint">Если загрузка не началась автоматически, нажмите кнопку выше. После скачивания откройте APK и нажмите «Установить».</p>
+  <div class="head">
+    <div class="mark">L</div>
+    <h1>Обновление LinkPath</h1>
+    <p class="version">Доступна версия 1.18.129</p>
+  </div>
+  <h2>Что нового</h2>
+  <ul>
+    <li>Один ключ — до 3 устройств: общий срок и трафик, отвязка в настройках.</li>
+    <li>Оплата и продление подписки прямо в приложении: СБП, карта или другие способы.</li>
+    <li>Возврат из ЮKassa сразу в приложение и чек об оплате.</li>
+    <li>Ключ доступа после оплаты: «Посмотреть ключ», «Копировать» и «Поделиться».</li>
+    <li>Окно-инструкция после обновления.</li>
+    <li>Установка обновлений из приложения.</li>
+    <li>Исправлено положение новогодней шапки на кнопке питания.</li>
+  </ul>
+  <a class="btn" href="https://github.com/MaxKeks88/linkpath/releases/download/v1.18.129/LinkPath-1.18.129-universal.apk" download>Скачать</a>
+  <p class="hint">После скачивания откройте APK и нажмите «Установить». Если Android попросит разрешение на установку из этого источника — разрешите.</p>
 </main>
-<script>
-  (function () {
-    var link = document.getElementById('download');
-    var url = link.href;
-    window.setTimeout(function () {
-      try {
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = 'LinkPath-1.18.128-universal.apk';
-        a.rel = 'noopener';
-        document.body.appendChild(a);
-        a.click();
-        window.setTimeout(function () { a.remove(); }, 1200);
-      } catch (e) {}
-    }, 450);
-  })();
-</script>
 </body>
 </html>
