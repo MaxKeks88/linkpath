@@ -225,6 +225,8 @@ fun HomeScreen(
     var paidBonusPaidDays by remember { mutableStateOf(30) }
     var paidBonusDays by remember { mutableStateOf(5) }
     var emblemBounds by remember { mutableStateOf<Rect?>(null) }
+    var tickerBounds by remember { mutableStateOf<Rect?>(null) }
+    var reportButtonBounds by remember { mutableStateOf<Rect?>(null) }
 
     val refreshSubscription: () -> Unit = {
         val state = AshSubscriptionReminder.current()
@@ -624,22 +626,35 @@ fun HomeScreen(
 
                 // Бегущая строка растянута на всю ширину экрана (края не обрезаны
                 // боковыми отступами колонки).
-                SupportTicker(onClick = null)
+                SupportTicker(
+                    onClick = null,
+                    modifier = Modifier.onGloballyPositioned {
+                        tickerBounds = it.boundsInRoot()
+                    },
+                )
 
                 Spacer(Modifier.height(10.dp))
 
-                Button(
-                    onClick = { showProblemReport = true },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.accentContainer,
-                        contentColor = palette.onAccentContainer,
-                    ),
+                Box(
                     modifier = Modifier
                         .padding(horizontal = if (isTv) 72.dp else 22.dp)
-                        .fillMaxWidth()
-                        .height(48.dp),
+                        .fillMaxWidth(),
                 ) {
-                    Text("🛠 Сообщить о проблеме", fontSize = 15.sp)
+                    Button(
+                        onClick = { showProblemReport = true },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.accentContainer,
+                            contentColor = palette.onAccentContainer,
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .onGloballyPositioned {
+                                reportButtonBounds = it.boundsInRoot()
+                            },
+                    ) {
+                        Text("🛠 Сообщить о проблеме", fontSize = 15.sp)
+                    }
                 }
             }
         }
@@ -651,6 +666,8 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 emblemSize = emblemSize,
                 emblemBounds = emblemBounds,
+                tickerBounds = tickerBounds,
+                reportButtonBounds = reportButtonBounds,
             )
         }
     }

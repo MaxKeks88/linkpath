@@ -84,7 +84,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsScreen(navController: NavController) {
+fun SettingsScreen(
+    navController: NavController,
+    showStatusBar: Boolean = false,
+) {
     val context = LocalContext.current
     val update = AshUpdateState.available
     val activity = context as? ComponentActivity
@@ -224,11 +227,7 @@ fun SettingsScreen(navController: NavController) {
     SettingsPage(
         title = "Настройки",
         navController = navController,
-        bottomContent = if (dashboard != null) {
-            { ModeSettingsCard(dashboard) }
-        } else {
-            null
-        },
+        showStatusBar = showStatusBar,
     ) {
         StatusCard(
             active = subscriptionActive,
@@ -294,6 +293,11 @@ fun SettingsScreen(navController: NavController) {
         }
 
         Spacer(Modifier.height(16.dp))
+
+        if (dashboard != null) {
+            ModeSettingsCard(dashboard)
+            Spacer(Modifier.height(8.dp))
+        }
     }
 
     if (showUnbindConfirm) {

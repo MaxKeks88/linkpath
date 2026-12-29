@@ -54,7 +54,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Тарифы: месяцев -> цена в рублях (сумму на сервере считает он сам). */
-private val PAY_TARIFFS = listOf(1 to 199, 3 to 499, 6 to 899, 12 to 1490)
+private val PAY_TARIFFS = listOf(1 to 100, 3 to 300, 6 to 600, 12 to 1200)
 
 /** Способы оплаты в нужном порядке: СБП первый, затем карта, затем остальные. */
 private val PAY_METHODS = listOf("sbp" to "СБП", "card" to "Карта", "other" to "Другие")

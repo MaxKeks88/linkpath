@@ -117,6 +117,8 @@ fun NewYearDecorationsOverlay(
     modifier: Modifier = Modifier,
     emblemSize: Dp = 0.dp,
     emblemBounds: Rect? = null,
+    tickerBounds: Rect? = null,
+    reportButtonBounds: Rect? = null,
 ) {
     var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
     val density = LocalDensity.current
@@ -168,12 +170,58 @@ fun NewYearDecorationsOverlay(
 
     val treeWidth = if (landscape) emblem * 0.315f else screenWidth * 0.2580f
     val treeHeight = treeWidth * (501f / 355f)
-    val treeOffsetX = if (landscape) -(emblem * 0.054f) else screenWidth * -0.0451f
 
-    // Лежачий снег на верхней кромке кнопки «Сообщить о проблеме»:
-    // образец 1138×81, слева 8.6%, снизу 7.3%, ширина 82.7% экрана.
-    val snowWidth = screenWidth * 0.8270f
-    val snowHeight = snowWidth * (81f / 1138f)
+    // Ёлка привязана к полю бегущей строки: нижние веточки лишь слегка
+    // прикрывают её верхнюю часть (на 25% высоты строки), справа — тот же
+    // отступ, что в образце (4.51% ширины строки; на ТВ — пропорционально
+    // кнопке питания). Если границы ещё не измерены, остаётся прежняя
+    // раскладка по процентам экрана.
+    val tickerAnchor = tickerBounds?.takeIf { it.width > 0f && it.height > 0f }
+    val treeX: Dp
+    val treeY: Dp
+    if (tickerAnchor != null) {
+        val tickerWidth = with(density) { tickerAnchor.width.toDp() }
+        val tickerHeight = with(density) { tickerAnchor.height.toDp() }
+        val tickerRight = with(density) { (tickerAnchor.right - overlayOrigin.x).toDp() }
+        val tickerTop = with(density) { (tickerAnchor.top - overlayOrigin.y).toDp() }
+        treeX = if (landscape) {
+            tickerRight - emblem * 0.054f - treeWidth
+        } else {
+            tickerRight - tickerWidth * 0.0451f - treeWidth
+        }
+        treeY = tickerTop + tickerHeight * 0.25f - treeHeight
+    } else {
+        treeX = if (landscape) {
+            screenWidth - emblem * 0.054f - treeWidth
+        } else {
+            screenWidth - screenWidth * 0.0451f - treeWidth
+        }
+        treeY = screenHeight - screenHeight * 0.1346f - treeHeight
+    }
+
+    // Лежачий снег на верхней кромке кнопки «Сообщить о проблеме»: привязан
+    // к измеренным границам кнопки. Ширина — 93% кнопки (в образце 82.7%
+    // экрана при кнопке с отступами 22 dp), по центру кнопки; сугроб слегка
+    // прикрывает верхнюю часть кнопки (42% высоты выше кромки).
+    val reportAnchor = reportButtonBounds?.takeIf { it.width > 0f && it.height > 0f }
+    val snowWidth: Dp
+    val snowHeight: Dp
+    val snowX: Dp
+    val snowY: Dp
+    if (reportAnchor != null) {
+        val buttonWidth = with(density) { reportAnchor.width.toDp() }
+        val buttonLeft = with(density) { (reportAnchor.left - overlayOrigin.x).toDp() }
+        val buttonTop = with(density) { (reportAnchor.top - overlayOrigin.y).toDp() }
+        snowWidth = buttonWidth * 0.93f
+        snowHeight = snowWidth * (81f / 1138f)
+        snowX = buttonLeft + (buttonWidth - snowWidth) / 2f
+        snowY = buttonTop - snowHeight * 0.42f
+    } else {
+        snowWidth = screenWidth * 0.8270f
+        snowHeight = snowWidth * (81f / 1138f)
+        snowX = screenWidth * 0.0858f
+        snowY = screenHeight - screenHeight * 0.0730f - snowHeight
+    }
 
     Box(
         modifier = modifier
@@ -189,27 +237,22 @@ fun NewYearDecorationsOverlay(
                 .offset(x = hatX, y = hatY)
                 .size(width = hatWidth, height = hatHeight),
         )
-        // Ёлка в правом нижнем углу: образец 355×501, справа 4.5%, снизу 13.5%.
+        // Ёлка на поле бегущей строки справа: образец 355×501.
         Image(
             painter = painterResource(R.drawable.newyear_tree),
             contentDescription = null,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(
-                    x = treeOffsetX,
-                    y = screenHeight * -0.1346f,
-                )
+                .align(Alignment.TopStart)
+                .offset(x = treeX, y = treeY)
                 .size(width = treeWidth, height = treeHeight),
         )
+        // Сугроб на верхней кромке кнопки «Сообщить о проблеме».
         Image(
             painter = painterResource(R.drawable.newyear_snow),
             contentDescription = null,
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .offset(
-                    x = screenWidth * 0.0858f,
-                    y = screenHeight * -0.0730f,
-                )
+                .align(Alignment.TopStart)
+                .offset(x = snowX, y = snowY)
                 .size(width = snowWidth, height = snowHeight),
         )
     }

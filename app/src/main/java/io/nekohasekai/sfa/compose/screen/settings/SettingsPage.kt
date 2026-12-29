@@ -55,6 +55,7 @@ internal val AshGold: Color
 fun SettingsPage(
     title: String,
     navController: NavController,
+    showStatusBar: Boolean = false,
     bottomContent: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -83,7 +84,8 @@ fun SettingsPage(
             .background(Brush.verticalGradient(listOf(AshBgTop, AshBgMid, AshBgBottom)))
             .padding(
                 top = scaffoldPadding.calculateTopPadding() + 8.dp,
-                bottom = scaffoldPadding.calculateBottomPadding() + 8.dp,
+                bottom = scaffoldPadding.calculateBottomPadding() + 8.dp +
+                    if (showStatusBar) 74.dp else 0.dp,
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
